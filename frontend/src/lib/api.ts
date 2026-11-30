@@ -1,4 +1,16 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+function resolveApiBase(): string {
+  const fallback = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+  if (typeof window === 'undefined') return fallback;
+  const params = new URLSearchParams(window.location.search);
+  const override = params.get('api');
+  if (override) {
+    localStorage.setItem('joya_api_url', override);
+    return override;
+  }
+  return localStorage.getItem('joya_api_url') || fallback;
+}
+
+const API_BASE = resolveApiBase();
 
 export const UPLOADS_BASE = API_BASE.replace(/\/api$/, '');
 
