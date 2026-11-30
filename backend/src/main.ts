@@ -13,8 +13,15 @@ async function bootstrap() {
   app.useStaticAssets(uploadDir, { prefix: '/uploads/' });
 
   app.setGlobalPrefix('api');
+  const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!allowedOrigins.includes('https://edsondesignervzla.github.io')) {
+    allowedOrigins.push('https://edsondesignervzla.github.io');
+  }
   app.enableCors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin: allowedOrigins,
     credentials: true,
   });
   app.useGlobalPipes(
