@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: joya-colonial-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: joya_admin
+      POSTGRES_PASSWORD: joya_secure_password_2026
+      POSTGRES_DB: joya_colonial
+    ports:
+      - "5432:5432"
+    volumes:
+      - joya_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U joya_admin -d joya_colonial"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  joya_pgdata:

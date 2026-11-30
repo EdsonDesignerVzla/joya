@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#211108"/>
+  <rect x="24" y="24" width="464" height="464" rx="80" fill="none" stroke="#C6A15B" stroke-width="8"/>
+  <text x="256" y="260" text-anchor="middle" fill="#DDBB75" font-family="Georgia, serif" font-size="112" font-weight="bold" letter-spacing="8">JOYA</text>
+  <text x="256" y="330" text-anchor="middle" fill="#C6A15B" font-family="Georgia, serif" font-size="34" letter-spacing="14">COLONIAL</text>
+</svg>

@@ -1,0 +1,649 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// USUARIOS Y SEGURIDAD
+// ==========================================
+
+model Department {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  roles       Role[]
+  users       User[]
+  createdAt   DateTime @default(now())
+
+  @@map("departments")
+}
+
+model Role {
+  id              String           @id @default(uuid())
+  code            String           @unique
+  name            String
+  description     String?
+  departmentId    String
+  department      Department       @relation(fields: [departmentId], references: [id])
+  users           User[]
+  rolePermissions RolePermission[]
+  createdAt       DateTime         @default(now())
+
+  @@map("roles")
+}
+
+model Permission {
+  id              String           @id @default(uuid())
+  code            String           @unique
+  name            String
+  module          String
+  description     String?
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserPermission {
+  userId       String
+  permissionId String
+  granted      Boolean    @default(true)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+  @@map("user_permissions")
+}
+
+model User {
+  id                String              @id @default(uuid())
+  username          String              @unique
+  email             String?             @unique
+  passwordHash      String
+  fullName          String
+  phone             String?
+  isActive          Boolean             @default(true)
+  departmentId      String
+  department        Department          @relation(fields: [departmentId], references: [id])
+  roleId            String
+  role              Role                @relation(fields: [roleId], references: [id])
+  userPermissions   UserPermission[]
+  sessions          UserSession[]
+  auditLogs         AuditLog[]
+  assignedCustomers Customer[]          @relation("SellerCustomers")
+  customerLocations CustomerLocation[]
+  customerVisits    CustomerVisit[]
+  deliveryNotes     DeliveryNote[]      @relation("SellerNotes")
+  cancelledNotes    DeliveryNote[]      @relation("CancelledNotes")
+  salesOrders       SalesOrder[]        @relation("SellerOrders")
+  approvedOrders    SalesOrder[]        @relation("ApprovedOrders")
+  payments          Payment[]
+  inventoryMoves    InventoryMovement[]
+  priceChanges      PriceHistory[]
+  notifications     Notification[]
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@map("users")
+}
+
+model UserSession {
+  id               String    @id @default(uuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid())
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action         String
+  entity         String
+  entityId       String?
+  previousValues Json?
+  newValues      Json?
+  reason         String?
+  ipAddress      String?
+  createdAt      DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+// ==========================================
+// CLIENTES Y JOYASCORE
+// ==========================================
+
+model Customer {
+  id                 String              @id @default(uuid())
+  customerType       String              @default("LOCAL_COMERCIAL") // LOCAL_COMERCIAL | PERSONA_NATURAL
+  businessName       String
+  rif                String              @unique
+  fiscalAddress      String
+  commercialAddress  String?
+  phone              String
+  email              String?
+  contactPerson      String?
+  sellerId           String?
+  seller             User?               @relation("SellerCustomers", fields: [sellerId], references: [id])
+  creditDays         Int                 @default(0)
+  isActive           Boolean             @default(true)
+  deletedAt          DateTime?
+  locations          CustomerLocation[]
+  visits             CustomerVisit[]
+  reputation         CustomerReputation?
+  reputationHistory  ReputationHistory[]
+  deliveryNotes      DeliveryNote[]
+  salesOrders        SalesOrder[]
+  accountsReceivable AccountsReceivable[]
+  payments           Payment[]
+  marketingItems     CustomerMarketing[]
+  marketingPhotos    MarketingPhoto[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([sellerId])
+  @@index([rif])
+  @@map("customers")
+}
+
+model CustomerLocation {
+  id           String   @id @default(uuid())
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  latitude     Float
+  longitude    Float
+  recordedById String
+  recordedBy   User     @relation(fields: [recordedById], references: [id])
+  notes        String?
+  recordedAt   DateTime @default(now())
+
+  @@index([customerId, recordedAt])
+  @@map("customer_locations")
+}
+
+model CustomerVisit {
+  id              String           @id @default(uuid())
+  customerId      String
+  customer        Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User             @relation(fields: [userId], references: [id])
+  visitType       String           @default("MERCADEO")
+  latitude        Float?
+  longitude       Float?
+  observations    String?
+  marketingPhotos MarketingPhoto[]
+  visitedAt       DateTime         @default(now())
+
+  @@index([customerId, visitedAt])
+  @@map("customer_visits")
+}
+
+model CustomerReputation {
+  id               String   @id @default(uuid())
+  customerId       String   @unique
+  customer         Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  score            Float?
+  classification   String   @default("SIN_HISTORIAL")
+  punctualityScore Float?
+  frequencyScore   Float?
+  volumeScore      Float?
+  complianceScore  Float?
+  lastCalculatedAt DateTime @default(now())
+
+  @@map("customer_reputation")
+}
+
+model ReputationHistory {
+  id             String   @id @default(uuid())
+  customerId     String
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  score          Float?
+  classification String
+  details        Json?
+  recordedAt     DateTime @default(now())
+
+  @@index([customerId, recordedAt])
+  @@map("reputation_history")
+}
+
+// ==========================================
+// PRODUCTOS Y PRECIOS
+// ==========================================
+
+model Product {
+  id                 String                 @id @default(uuid())
+  sku                String                 @unique
+  name               String
+  brand              String                 @default("Joya Colonial")
+  rumType            String
+  presentation       String // CAJA | BOTELLA
+  netContentMl       Int                    @default(700)
+  bottlesPerBox      Int                    @default(1)
+  description        String?
+  isActive           Boolean                @default(true)
+  isInitial          Boolean                @default(false)
+  images             ProductImage[]
+  technicalSheet     ProductTechnicalSheet?
+  priceLists         PriceList[]
+  priceHistory       PriceHistory[]
+  inventory          Inventory?
+  inventoryMovements InventoryMovement[]
+  deliveryNoteItems  DeliveryNoteItem[]
+  salesOrderItems    SalesOrderItem[]
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  @@map("products")
+}
+
+model ProductImage {
+  id           String   @id @default(uuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  filePath     String
+  fileName     String
+  isPrimary    Boolean  @default(false)
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+model ProductTechnicalSheet {
+  id                String   @id @default(uuid())
+  productId         String   @unique
+  product           Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  commercialName    String?
+  brand             String?
+  rumType           String?
+  presentation      String?
+  netContent        String?
+  bottlesPerBox     String?
+  alcoholGrade      String?
+  originCountry     String?
+  manufacturer      String?
+  description       String?
+  ingredients       String?
+  labelingInfo      String?
+  storageConditions String?
+  containerFeatures String?
+  barcode           String?
+  sku               String?
+  observations      String?
+  pdfPath           String?
+  updatedById       String?
+  updatedAt         DateTime @updatedAt
+
+  @@map("product_technical_sheets")
+}
+
+model PriceList {
+  id             String   @id @default(uuid())
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  wholesalePrice Decimal  @db.Decimal(12, 2)
+  retailPrice    Decimal  @db.Decimal(12, 2)
+  currency       String   @default("USD")
+  effectiveDate  DateTime @default(now())
+  updatedById    String?
+  reason         String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  @@index([productId, isActive])
+  @@map("price_lists")
+}
+
+model PriceHistory {
+  id                String   @id @default(uuid())
+  productId         String
+  product           Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  previousWholesale Decimal  @db.Decimal(12, 2)
+  newWholesale      Decimal  @db.Decimal(12, 2)
+  previousRetail    Decimal  @db.Decimal(12, 2)
+  newRetail         Decimal  @db.Decimal(12, 2)
+  currency          String   @default("USD")
+  reason            String
+  changedById       String
+  changedBy         User     @relation(fields: [changedById], references: [id])
+  changedAt         DateTime @default(now())
+
+  @@index([productId, changedAt])
+  @@map("price_history")
+}
+
+// ==========================================
+// VENTAS Y NOTAS DE ENTREGA
+// ==========================================
+
+model DeliveryNote {
+  id                 String              @id @default(uuid())
+  correlative        String              @unique
+  uuid               String              @unique
+  customerId         String
+  customer           Customer            @relation(fields: [customerId], references: [id])
+  sellerId           String
+  seller             User                @relation("SellerNotes", fields: [sellerId], references: [id])
+  status             String              @default("CONFIRMADA") // CONFIRMADA | ANULADA
+  paymentCondition   String // CONTADO | CREDITO
+  creditDays         Int                 @default(0)
+  issuedAt           DateTime            @default(now())
+  dueDate            DateTime
+  subtotal           Decimal             @db.Decimal(12, 2)
+  discountAmount     Decimal             @db.Decimal(12, 2) @default(0)
+  taxRate            Decimal             @db.Decimal(5, 2) @default(0)
+  taxAmount          Decimal             @db.Decimal(12, 2) @default(0)
+  total              Decimal             @db.Decimal(12, 2)
+  observations       String?
+  pdfPath            String?
+  customerSnapshot   Json
+  cancellationReason String?
+  cancelledById      String?
+  cancelledBy        User?               @relation("CancelledNotes", fields: [cancelledById], references: [id])
+  cancelledAt        DateTime?
+  items              DeliveryNoteItem[]
+  accountReceivable  AccountsReceivable?
+  salesOrder         SalesOrder?
+  payments           Payment[]
+  inventoryMovements InventoryMovement[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([customerId])
+  @@index([sellerId])
+  @@index([issuedAt])
+  @@map("delivery_notes")
+}
+
+model DeliveryNoteItem {
+  id                String       @id @default(uuid())
+  deliveryNoteId    String
+  deliveryNote      DeliveryNote @relation(fields: [deliveryNoteId], references: [id], onDelete: Cascade)
+  productId         String
+  product           Product      @relation(fields: [productId], references: [id])
+  quantityBoxes     Int          @default(0)
+  quantityBottles   Int          @default(0)
+  equivalentBottles Int
+  priceType         String       @default("MAYOR") // MAYOR | DETAL
+  unitPrice         Decimal      @db.Decimal(12, 2)
+  subtotal          Decimal      @db.Decimal(12, 2)
+
+  @@index([deliveryNoteId])
+  @@map("delivery_note_items")
+}
+
+model SalesOrder {
+  id               String           @id @default(uuid())
+  correlative      String           @unique
+  uuid             String           @unique
+  customerId       String
+  customer         Customer         @relation(fields: [customerId], references: [id])
+  sellerId         String
+  seller           User             @relation("SellerOrders", fields: [sellerId], references: [id])
+  status           String           @default("PENDIENTE") // PENDIENTE | APROBADO
+  paymentCondition String // CONTADO | CREDITO
+  creditDays       Int              @default(0)
+  issuedAt         DateTime         @default(now())
+  dueDate          DateTime
+  subtotal         Decimal          @db.Decimal(12, 2)
+  discountAmount   Decimal          @db.Decimal(12, 2) @default(0)
+  taxRate          Decimal          @db.Decimal(5, 2) @default(0)
+  taxAmount        Decimal          @db.Decimal(12, 2) @default(0)
+  total            Decimal          @db.Decimal(12, 2)
+  observations     String?
+  pdfPath          String?
+  customerSnapshot Json
+  deliveryNoteId   String?          @unique
+  deliveryNote     DeliveryNote?    @relation(fields: [deliveryNoteId], references: [id])
+  approvedById     String?
+  approvedBy       User?            @relation("ApprovedOrders", fields: [approvedById], references: [id])
+  approvedAt       DateTime?
+  items            SalesOrderItem[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([customerId])
+  @@index([sellerId])
+  @@index([status])
+  @@map("sales_orders")
+}
+
+model SalesOrderItem {
+  id                String     @id @default(uuid())
+  salesOrderId      String
+  salesOrder        SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  productId         String
+  product           Product    @relation(fields: [productId], references: [id])
+  quantityBoxes     Int        @default(0)
+  quantityBottles   Int        @default(0)
+  equivalentBottles Int
+  priceType         String     @default("MAYOR")
+  unitPrice         Decimal    @db.Decimal(12, 2)
+  subtotal          Decimal    @db.Decimal(12, 2)
+
+  @@index([salesOrderId])
+  @@map("sales_order_items")
+}
+
+// ==========================================
+// COBRANZAS Y CUENTAS POR COBRAR
+// ==========================================
+
+model AccountsReceivable {
+  id             String       @id @default(uuid())
+  deliveryNoteId String       @unique
+  deliveryNote   DeliveryNote @relation(fields: [deliveryNoteId], references: [id])
+  customerId     String
+  customer       Customer     @relation(fields: [customerId], references: [id])
+  originalAmount Decimal      @db.Decimal(12, 2)
+  paidAmount     Decimal      @db.Decimal(12, 2) @default(0)
+  balance        Decimal      @db.Decimal(12, 2)
+  status         String       @default("PENDIENTE") // PENDIENTE | ABONO_PARCIAL | PAGADA | VENCIDA | ANULADA
+  dueDate        DateTime
+  payments       Payment[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([customerId, status])
+  @@index([dueDate])
+  @@map("accounts_receivable")
+}
+
+model Payment {
+  id                  String             @id @default(uuid())
+  accountReceivableId String
+  accountReceivable   AccountsReceivable @relation(fields: [accountReceivableId], references: [id])
+  deliveryNoteId      String
+  deliveryNote        DeliveryNote       @relation(fields: [deliveryNoteId], references: [id])
+  customerId          String
+  customer            Customer           @relation(fields: [customerId], references: [id])
+  registeredById      String
+  registeredBy        User               @relation(fields: [registeredById], references: [id])
+  amount              Decimal            @db.Decimal(12, 2)
+  paymentMethod       String
+  paymentDate         DateTime           @default(now())
+  bankReference       String?
+  notes               String?
+  status              String             @default("CONFIRMADO") // CONFIRMADO | ANULADO
+  evidences           PaymentEvidence[]
+  createdAt           DateTime           @default(now())
+
+  @@index([customerId])
+  @@index([deliveryNoteId])
+  @@index([paymentDate])
+  @@map("payments")
+}
+
+model PaymentEvidence {
+  id         String   @id @default(uuid())
+  paymentId  String
+  payment    Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  filePath   String
+  fileName   String
+  mimeType   String
+  uploadedAt DateTime @default(now())
+
+  @@index([paymentId])
+  @@map("payment_evidence")
+}
+
+// ==========================================
+// INVENTARIO
+// ==========================================
+
+model Inventory {
+  id                     String   @id @default(uuid())
+  productId              String   @unique
+  product                Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  boxes                  Int      @default(0)
+  looseBottles           Int      @default(0)
+  totalEquivalentBottles Int      @default(0)
+  minStockAlert          Int      @default(24)
+  updatedAt              DateTime @updatedAt
+
+  @@map("inventory")
+}
+
+model InventoryMovement {
+  id                     String        @id @default(uuid())
+  productId              String
+  product                Product       @relation(fields: [productId], references: [id])
+  movementType           String // ENTRADA | SALIDA | APERTURA_CAJA | AJUSTE | DEVOLUCION | ANULACION | REVERSION
+  boxesDelta             Int           @default(0)
+  looseBottlesDelta      Int           @default(0)
+  equivalentBottlesDelta Int
+  supplierOrOrigin       String?
+  relatedDocument        String?
+  deliveryNoteId         String?
+  deliveryNote           DeliveryNote? @relation(fields: [deliveryNoteId], references: [id])
+  reason                 String?
+  userId                 String
+  user                   User          @relation(fields: [userId], references: [id])
+  createdAt              DateTime      @default(now())
+
+  @@index([productId, createdAt])
+  @@index([movementType])
+  @@map("inventory_movements")
+}
+
+// ==========================================
+// MERCADEO (PRESENCIA DE MARCA)
+// ==========================================
+
+model MarketingMaterial {
+  id          String              @id @default(uuid())
+  code        String              @unique
+  name        String
+  description String?
+  items       CustomerMarketing[]
+
+  @@map("marketing_materials")
+}
+
+model CustomerMarketing {
+  id               String            @id @default(uuid())
+  customerId       String
+  customer         Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  materialId       String
+  material         MarketingMaterial @relation(fields: [materialId], references: [id])
+  exists           Boolean           @default(false)
+  quantity         Int               @default(0)
+  status           String            @default("PENDIENTE_INSTALACION") // ACTIVO | DETERIORADO | PENDIENTE_INSTALACION
+  installationDate DateTime?
+  observations     String?
+  updatedById      String?
+  photos           MarketingPhoto[]
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([customerId, materialId])
+  @@map("customer_marketing")
+}
+
+model MarketingPhoto {
+  id                  String             @id @default(uuid())
+  customerId          String
+  customer            Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visitId             String?
+  visit               CustomerVisit?     @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  customerMarketingId String?
+  customerMarketing   CustomerMarketing? @relation(fields: [customerMarketingId], references: [id], onDelete: SetNull)
+  category            String             @default("VISITA") // FACHADA | INSTALACION | EXHIBICION | ANAQUEL | MATERIAL_POP | VISITA
+  filePath            String
+  fileName            String
+  uploadedById        String?
+  createdAt           DateTime           @default(now())
+
+  @@index([customerId])
+  @@map("marketing_photos")
+}
+
+// ==========================================
+// SISTEMA Y CONFIGURACIÓN
+// ==========================================
+
+model Notification {
+  id             String    @id @default(uuid())
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetRoleCode String?
+  type           String
+  title          String
+  message        String
+  entityType     String?
+  entityId       String?
+  isRead         Boolean   @default(false)
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId, isRead])
+  @@index([targetRoleCode, createdAt])
+  @@map("notifications")
+}
+
+model CompanySettings {
+  id                    String   @id @default("default")
+  companyName           String   @default("Innova Group, C.A.")
+  brandName             String   @default("Joya Colonial")
+  rif                   String   @default("")
+  fiscalAddress         String   @default("")
+  phone                 String   @default("")
+  email                 String   @default("")
+  logoPath              String?
+  taxRatePercent        Decimal  @db.Decimal(5, 2) @default(0)
+  noteCorrelativePrefix  String   @default("ND-")
+  nextNoteCorrelative    Int      @default(1)
+  orderCorrelativePrefix String   @default("PED-")
+  nextOrderCorrelative   Int      @default(1)
+  paymentMethods        Json     @default("[\"Transferencia bancaria\",\"Pago móvil\",\"Efectivo\",\"Zelle\",\"Binance\",\"Depósito\"]")
+  joyascoreConfig       Json     @default("{\"punctualityWeight\":50,\"frequencyWeight\":20,\"volumeWeight\":20,\"complianceWeight\":10,\"volumeTarget90Days\":60,\"frequencyTarget90Days\":3}")
+  updatedAt             DateTime @updatedAt
+
+  @@map("company_settings")
+}
