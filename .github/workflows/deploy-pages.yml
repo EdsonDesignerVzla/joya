@@ -31,7 +31,7 @@ jobs:
       - run: npm run build
         env:
           GITHUB_PAGES: "true"
-          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://contracting-addressed-proceedings-sheer.trycloudflare.com/api' }}
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'https://chronicles-conditions-impressed-union.trycloudflare.com/api' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/out
