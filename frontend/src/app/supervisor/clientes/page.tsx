@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Edit3, Search, X } from 'lucide-react';
+import { Edit3, Eye, Plus, Search, Trash2 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { JoyascoreBadge } from '@/components/ui';
+import { CustomerFormModal } from '@/components/CustomerFormModal';
+import { CustomerProfileModal } from '@/components/CustomerProfileModal';
 import { apiFetch } from '@/lib/api';
 
 export default function SupervisorClientesPage() {
@@ -11,9 +13,8 @@ export default function SupervisorClientesPage() {
   const [sellers, setSellers] = useState<any[]>([]);
   const [sellerFilter, setSellerFilter] = useState('ALL');
   const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState<any>(null);
-  const [sellerId, setSellerId] = useState('');
-  const [creditDays, setCreditDays] = useState(0);
+  const [formTarget, setFormTarget] = useState<any | null | undefined>(undefined);
+  const [selected, setSelected] = useState<any>(null);
 
   const load = async () => {
     const [c, s] = await Promise.all([apiFetch('/customers'), apiFetch('/users/sellers')]);
@@ -25,19 +26,14 @@ export default function SupervisorClientesPage() {
     load();
   }, []);
 
-  const openEdit = (c: any) => {
-    setEditing(c);
-    setSellerId(c.sellerId || '');
-    setCreditDays(c.creditDays || 0);
+  const openDetail = async (id: string) => {
+    const detail = await apiFetch(`/customers/${id}`);
+    setSelected(detail);
   };
 
-  const saveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await apiFetch(`/customers/${editing.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ sellerId: sellerId || null, creditDays: Number(creditDays) }),
-    });
-    setEditing(null);
+  const handleDelete = async (c: any) => {
+    if (!window.confirm(`¿Eliminar al cliente "${c.businessName}"?`)) return;
+    await apiFetch(`/customers/${c.id}`, { method: 'DELETE' });
     load();
   };
 
@@ -89,6 +85,12 @@ export default function SupervisorClientesPage() {
                 </option>
               ))}
             </select>
+            <button
+              onClick={() => setFormTarget(null)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C6A15B] hover:bg-[#DDBB75] text-[#211108] font-semibold text-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Nuevo Cliente
+            </button>
           </div>
         </div>
 
@@ -103,77 +105,118 @@ export default function SupervisorClientesPage() {
                 <tr>
                   <th className="py-2.5 pr-3">Razón Social</th>
                   <th className="py-2.5 px-3">RIF / Cédula</th>
-                  <th className="py-2.5 px-3">Vendedor Asignado</th>
-                  <th className="py-2.5 px-3">Crédito</th>
+                  <th className="py-2.5 px-3">Vendedor</th>
+                  <th className="py-2.5 px-3">Notas</th>
+                  <th className="py-2.5 px-3">Deuda ($)</th>
                   <th className="py-2.5 px-3">JOYASCORE</th>
                   <th className="py-2.5 pl-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#C6A15B]/10">
-                {filtered.map((c) => (
-                  <tr key={c.id}>
-                    <td className="py-3 pr-3 font-semibold text-white">{c.businessName}</td>
-                    <td className="py-3 px-3 text-[#A99B8D]">{c.rif}</td>
-                    <td className="py-3 px-3 text-[#E8E1D7]">{c.seller?.fullName || 'Sin asignar'}</td>
-                    <td className="py-3 px-3 text-[#E8E1D7]">{c.creditDays} días</td>
-                    <td className="py-3 px-3">
-                      <JoyascoreBadge score={c.reputation?.score} classification={c.reputation?.classification} />
-                    </td>
-                    <td className="py-3 pl-3 text-right">
-                      <button
-                        onClick={() => openEdit(c)}
-                        className="inline-flex items-center gap-1 text-[#DDBB75] hover:underline cursor-pointer"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" /> Asignar / Crédito
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((c) => {
+                  const pendingAr = c.accountsReceivable || [];
+                  const debt = pendingAr.reduce((s: number, a: any) => s + Number(a.balance), 0);
+                  const notesCount = c.deliveryNotes?.length || 0;
+                  const owedCorrelatives = pendingAr
+                    .map((a: any) => a.deliveryNote?.correlative)
+                    .filter(Boolean)
+                    .join(', ');
+
+                  return (
+                    <tr
+                      key={c.id}
+                      onClick={() => openDetail(c.id)}
+                      className="hover:bg-[#211108]/40 cursor-pointer"
+                    >
+                      <td className="py-3 pr-3 font-semibold text-white">{c.businessName}</td>
+                      <td className="py-3 px-3 text-[#A99B8D]">{c.rif}</td>
+                      <td className="py-3 px-3 text-[#E8E1D7]">{c.seller?.fullName || 'Sin asignar'}</td>
+                      <td className="py-3 px-3 text-[#DDBB75] font-semibold">{notesCount}</td>
+                      <td className="py-3 px-3">
+                        {debt > 0 ? (
+                          <div>
+                            <span className="text-[#E89A3C] font-semibold">${debt.toFixed(2)}</span>
+                            {owedCorrelatives && (
+                              <p className="text-[10px] text-[#A99B8D] truncate max-w-[140px]">
+                                {owedCorrelatives}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[#239B68]">Al día</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3">
+                        <JoyascoreBadge score={c.reputation?.score} classification={c.reputation?.classification} />
+                      </td>
+                      <td className="py-3 pl-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            onClick={() => openDetail(c.id)}
+                            title="Ver perfil"
+                            className="text-[#DDBB75] hover:text-white cursor-pointer"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={async () => {
+                              const detail = await apiFetch(`/customers/${c.id}`);
+                              setFormTarget(detail);
+                            }}
+                            title="Editar"
+                            className="text-[#DDBB75] hover:text-white cursor-pointer"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(c)}
+                            title="Eliminar"
+                            className="text-[#D9534F] hover:text-red-400 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
         </div>
       </div>
 
-      {editing && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[#2B180E] border border-[#C6A15B]/30 p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[#DDBB75]">{editing.businessName}</h2>
-              <button onClick={() => setEditing(null)} className="text-[#A99B8D] hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={saveEdit} className="space-y-3 text-sm">
-              <div>
-                <label className="block text-xs text-[#A99B8D] mb-1">Vendedor Asignado</label>
-                <select
-                  value={sellerId}
-                  onChange={(e) => setSellerId(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-white"
-                >
-                  <option value="">Sin asignar</option>
-                  {sellers.map((s) => (
-                    <option key={s.id} value={s.id}>{s.fullName}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-[#A99B8D] mb-1">Días de Crédito</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={creditDays}
-                  onChange={(e) => setCreditDays(Number(e.target.value))}
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-white"
-                />
-              </div>
-              <button type="submit" className="w-full py-3 rounded-xl bg-[#C6A15B] text-[#211108] font-semibold">
-                Guardar Cambios
-              </button>
-            </form>
-          </div>
-        </div>
+      {formTarget !== undefined && (
+        <CustomerFormModal
+          initialData={formTarget}
+          sellers={sellers}
+          canAssignSeller={true}
+          onClose={() => setFormTarget(undefined)}
+          onSaved={() => {
+            setFormTarget(undefined);
+            load();
+            if (selected) openDetail(selected.id);
+          }}
+        />
+      )}
+
+      {selected && (
+        <CustomerProfileModal
+          customer={selected}
+          onClose={() => setSelected(null)}
+          onRefresh={() => {
+            openDetail(selected.id);
+            load();
+          }}
+          onEdit={(c) => {
+            setSelected(null);
+            setFormTarget(c);
+          }}
+          onDeleted={() => {
+            setSelected(null);
+            load();
+          }}
+        />
       )}
     </AppShell>
   );

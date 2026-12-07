@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -443,5 +443,93 @@ export class DeliveryNotesService {
     });
 
     return this.findOne(id);
+  }
+
+  async createHistoricalDebt(dto: any, actor: AuthUser) {
+    const settings = await this.prisma.companySettings.findUnique({ where: { id: 'default' } });
+    if (settings && settings.allowHistoricalDebtEntry === false) {
+      throw new ForbiddenException(
+        'La opción de cargar deudas históricas fue deshabilitada por el administrador',
+      );
+    }
+
+    const amount = Number(dto.amount);
+    if (!dto.customerId) throw new BadRequestException('Debe seleccionar un cliente');
+    if (!amount || amount <= 0) throw new BadRequestException('El monto de la deuda debe ser mayor a 0');
+
+    const customer = await this.prisma.customer.findUnique({ where: { id: dto.customerId } });
+    if (!customer) throw new NotFoundException('Cliente no encontrado');
+
+    const issuedAt = dto.issuedAt ? new Date(dto.issuedAt) : new Date();
+    const dueDate = dto.dueDate
+      ? new Date(dto.dueDate)
+      : new Date(issuedAt.getTime() + (Number(customer.creditDays || 0) * 86400000));
+
+    let correlative = dto.correlative?.trim();
+    if (correlative) {
+      const exists = await this.prisma.deliveryNote.findUnique({ where: { correlative } });
+      if (exists) throw new BadRequestException(`Ya existe una nota con el correlativo ${correlative}`);
+    } else {
+      const count = await this.prisma.deliveryNote.count({
+        where: { correlative: { startsWith: 'HIST-' } },
+      });
+      correlative = `HIST-${String(count + 1).padStart(6, '0')}`;
+    }
+
+    const now = new Date();
+    const isPastDue = dueDate.getTime() < now.getTime();
+
+    const note = await this.prisma.$transaction(async (tx) => {
+      const createdNote = await tx.deliveryNote.create({
+        data: {
+          correlative,
+          uuid: uuidv4(),
+          customerId: customer.id,
+          sellerId: customer.sellerId || actor.id,
+          status: 'CONFIRMADA',
+          paymentCondition: 'CREDITO',
+          creditDays: Number(customer.creditDays || 0),
+          issuedAt,
+          dueDate,
+          subtotal: amount,
+          discountAmount: 0,
+          taxRate: 0,
+          taxAmount: 0,
+          total: amount,
+          observations: dto.observations?.trim() || 'Nota de cobranza histórica (saldo previo al sistema)',
+          customerSnapshot: {
+            businessName: customer.businessName,
+            rif: customer.rif,
+            fiscalAddress: customer.fiscalAddress,
+            phone: customer.phone,
+          },
+        },
+      });
+
+      await tx.accountsReceivable.create({
+        data: {
+          deliveryNoteId: createdNote.id,
+          customerId: customer.id,
+          originalAmount: amount,
+          paidAmount: 0,
+          balance: amount,
+          status: isPastDue ? 'VENCIDA' : 'PENDIENTE',
+          dueDate,
+        },
+      });
+
+      return createdNote;
+    });
+
+    await this.audit.log({
+      userId: actor.id,
+      action: 'CREATE_HISTORICAL_DEBT',
+      entity: 'delivery_notes',
+      entityId: note.id,
+      newValues: { correlative: note.correlative, customerId: customer.id, amount },
+      reason: 'Registro de nota de cobranza histórica (previa al sistema)',
+    });
+
+    return this.findOne(note.id);
   }
 }

@@ -33,6 +33,12 @@ export class DeliveryNotesController {
     return this.deliveryNotesService.createAndConfirm(dto, actor);
   }
 
+  @Post('historical-debt')
+  @RequirePermissions('notes.create')
+  createHistoricalDebt(@Body() dto: any, @CurrentUser() actor: AuthUser) {
+    return this.deliveryNotesService.createHistoricalDebt(dto, actor);
+  }
+
   @Post(':id/cancel')
   @RequirePermissions('notes.cancel')
   cancel(@Param('id') id: string, @Body('reason') reason: string, @CurrentUser() actor: AuthUser) {

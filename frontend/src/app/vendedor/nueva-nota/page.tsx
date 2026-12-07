@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, CheckCircle2, FileDown, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, FileDown, History, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { JoyaLogo } from '@/components/JoyaLogo';
+import { useAuth } from '@/context/AuthContext';
 import { apiFetch, UPLOADS_BASE } from '@/lib/api';
 
 export default function NuevaNotaPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const [step, setStep] = useState(1);
   const [customers, setCustomers] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
@@ -26,6 +28,55 @@ export default function NuevaNotaPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [createdNote, setCreatedNote] = useState<any>(null);
+
+  // Historical debt exception modal state
+  const [showHistModal, setShowHistModal] = useState(false);
+  const [histCustomerId, setHistCustomerId] = useState('');
+  const [histCorrelative, setHistCorrelative] = useState('');
+  const [histAmount, setHistAmount] = useState('');
+  const [histIssuedAt, setHistIssuedAt] = useState('');
+  const [histDueDate, setHistDueDate] = useState('');
+  const [histObs, setHistObs] = useState('');
+  const [histSaving, setHistSaving] = useState(false);
+  const [histError, setHistError] = useState('');
+  const [histSuccess, setHistSuccess] = useState('');
+
+  const handleDisableHistorical = async () => {
+    if (!window.confirm('¿Desea eliminar/desactivar la opción de registrar deudas históricas? Podrá reactivarla en Configuración del Administrador.')) return;
+    await apiFetch('/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ allowHistoricalDebtEntry: false }),
+    });
+    setSettings((s: any) => ({ ...s, allowHistoricalDebtEntry: false }));
+  };
+
+  const handleCreateHistoricalDebt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setHistError('');
+    setHistSuccess('');
+    setHistSaving(true);
+    try {
+      const created = await apiFetch('/delivery-notes/historical-debt', {
+        method: 'POST',
+        body: JSON.stringify({
+          customerId: histCustomerId,
+          correlative: histCorrelative || undefined,
+          amount: Number(histAmount),
+          issuedAt: histIssuedAt || undefined,
+          dueDate: histDueDate || undefined,
+          observations: histObs || undefined,
+        }),
+      });
+      setHistSuccess(`Nota de cobranza ${created.correlative} registrada por $${Number(created.total).toFixed(2)}`);
+      setHistCorrelative('');
+      setHistAmount('');
+      setHistObs('');
+    } catch (err: any) {
+      setHistError(err.message || 'Error al registrar nota de cobranza');
+    } finally {
+      setHistSaving(false);
+    }
+  };
 
   useEffect(() => {
     Promise.all([apiFetch('/customers'), apiFetch('/products'), apiFetch('/settings')]).then(
@@ -139,7 +190,35 @@ export default function NuevaNotaPage() {
         {/* Step 1: Select Customer */}
         {step === 1 && (
           <div className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-[#DDBB75]">Paso 1: Selecciona un cliente</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[#DDBB75]">Paso 1: Selecciona un cliente</h2>
+              {settings?.allowHistoricalDebtEntry !== false && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHistCustomerId(selectedCustomer?.id || '');
+                      setHistError('');
+                      setHistSuccess('');
+                      setShowHistModal(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E89A3C]/15 border border-[#E89A3C]/40 text-xs font-semibold text-[#E89A3C] hover:bg-[#E89A3C]/25 cursor-pointer"
+                  >
+                    <History className="w-3.5 h-3.5" /> Excepción: Nota de Cobranza (Deuda Anterior)
+                  </button>
+                  {user?.roleCode === 'ADMIN_MASTER' && (
+                    <button
+                      type="button"
+                      onClick={handleDisableHistorical}
+                      title="Eliminar opción (Solo Admin)"
+                      className="p-1.5 rounded-xl bg-[#D9534F]/15 border border-[#D9534F]/30 text-[#D9534F] hover:bg-[#D9534F]/25 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="relative">
               <Search className="w-4 h-4 text-[#A99B8D] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -468,6 +547,112 @@ export default function NuevaNotaPage() {
           </div>
         )}
       </div>
+
+      {/* Modal Excepción: Nota de Cobranza Histórica */}
+      {showHistModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-md rounded-2xl bg-[#2B180E] border border-[#C6A15B]/35 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-[#DDBB75]">Nota de Cobranza Histórica</h2>
+                <p className="text-[11px] text-[#A99B8D]">
+                  Registra saldos pendientes previos al sistema sin descontar inventario.
+                </p>
+              </div>
+              <button onClick={() => setShowHistModal(false)} className="text-[#A99B8D] hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {histError && <div className="p-2.5 rounded-xl bg-[#D9534F]/20 text-xs text-[#D9534F]">{histError}</div>}
+            {histSuccess && <div className="p-2.5 rounded-xl bg-[#239B68]/20 text-xs text-[#239B68]">{histSuccess}</div>}
+
+            <form onSubmit={handleCreateHistoricalDebt} className="space-y-3 text-sm">
+              <div>
+                <label className="block text-xs text-[#A99B8D] mb-1">Cliente existente *</label>
+                <select
+                  required
+                  value={histCustomerId}
+                  onChange={(e) => setHistCustomerId(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-white"
+                >
+                  <option value="">Seleccionar cliente...</option>
+                  {customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.businessName} ({c.rif})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[#A99B8D] mb-1">Monto adeudado ($) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    placeholder="0.00"
+                    value={histAmount}
+                    onChange={(e) => setHistAmount(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[#A99B8D] mb-1">N° Nota / Ref (opcional)</label>
+                  <input
+                    placeholder="Ej: HIST-0001"
+                    value={histCorrelative}
+                    onChange={(e) => setHistCorrelative(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[#A99B8D] mb-1">Fecha original</label>
+                  <input
+                    type="date"
+                    value={histIssuedAt}
+                    onChange={(e) => setHistIssuedAt(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-white text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[#A99B8D] mb-1">Fecha vencimiento</label>
+                  <input
+                    type="date"
+                    value={histDueDate}
+                    onChange={(e) => setHistDueDate(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-white text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs text-[#A99B8D] mb-1">Concepto / Observaciones</label>
+                <textarea
+                  rows={2}
+                  placeholder="Ej: Saldo pendiente de factura anterior al sistema..."
+                  value={histObs}
+                  onChange={(e) => setHistObs(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-xs text-white"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={histSaving}
+                className="w-full py-3 rounded-xl bg-[#E89A3C] hover:bg-[#DDBB75] text-[#211108] font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {histSaving ? 'Registrando...' : 'Registrar Nota de Cobranza'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

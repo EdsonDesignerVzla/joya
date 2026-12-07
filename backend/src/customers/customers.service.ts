@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -61,7 +61,23 @@ export class CustomersService {
         locations: { orderBy: { recordedAt: 'desc' }, take: 1 },
         accountsReceivable: {
           where: { status: { in: ['PENDIENTE', 'ABONO_PARCIAL', 'VENCIDA'] } },
-          select: { id: true, balance: true, status: true, dueDate: true },
+          select: {
+            id: true,
+            balance: true,
+            originalAmount: true,
+            status: true,
+            dueDate: true,
+            deliveryNote: { select: { id: true, correlative: true } },
+          },
+        },
+        deliveryNotes: {
+          where: { status: { not: 'ANULADA' } },
+          select: { id: true, correlative: true, total: true, status: true, issuedAt: true },
+          orderBy: { issuedAt: 'desc' },
+        },
+        salesOrders: {
+          select: { id: true, correlative: true, total: true, status: true, createdAt: true },
+          orderBy: { createdAt: 'desc' },
         },
       },
       orderBy: { businessName: 'asc' },
@@ -209,9 +225,26 @@ export class CustomersService {
     const prev = await this.prisma.customer.findUnique({ where: { id } });
     if (!prev) throw new NotFoundException('Cliente no encontrado');
 
+    if (actor.roleCode === 'VENDEDOR' && prev.sellerId && prev.sellerId !== actor.id) {
+      throw new ForbiddenException('Solo puede editar clientes asignados a su cartera');
+    }
+
+    let nextRif: string | undefined;
+    if (dto.rif !== undefined) {
+      nextRif = dto.rif.trim().toUpperCase();
+      if (nextRif !== prev.rif) {
+        const dup = await this.prisma.customer.findUnique({ where: { rif: nextRif } });
+        if (dup) throw new BadRequestException('Ya existe otro cliente con ese RIF o Cédula');
+      }
+    }
+
     const updated = await this.prisma.customer.update({
       where: { id },
       data: {
+        ...(dto.customerType !== undefined
+          ? { customerType: dto.customerType === 'PERSONA_NATURAL' ? 'PERSONA_NATURAL' : 'LOCAL_COMERCIAL' }
+          : {}),
+        ...(nextRif !== undefined ? { rif: nextRif } : {}),
         ...(dto.businessName !== undefined ? { businessName: dto.businessName.trim() } : {}),
         ...(dto.fiscalAddress !== undefined ? { fiscalAddress: dto.fiscalAddress.trim() } : {}),
         ...(dto.commercialAddress !== undefined
@@ -224,6 +257,18 @@ export class CustomersService {
         ...(dto.creditDays !== undefined ? { creditDays: Number(dto.creditDays) } : {}),
       },
     });
+
+    if (dto.latitude !== undefined && dto.longitude !== undefined && dto.latitude !== '' && dto.longitude !== '') {
+      await this.prisma.customerLocation.create({
+        data: {
+          customerId: id,
+          latitude: Number(dto.latitude),
+          longitude: Number(dto.longitude),
+          recordedById: actor.id,
+          notes: 'Ubicación actualizada al editar ficha del cliente',
+        },
+      });
+    }
 
     await this.audit.log({
       userId: actor.id,
@@ -269,6 +314,10 @@ export class CustomersService {
   async softDelete(id: string, actor: AuthUser) {
     const prev = await this.prisma.customer.findUnique({ where: { id } });
     if (!prev) throw new NotFoundException('Cliente no encontrado');
+
+    if (actor.roleCode === 'VENDEDOR' && prev.sellerId && prev.sellerId !== actor.id) {
+      throw new ForbiddenException('Solo puede eliminar clientes asignados a su cartera');
+    }
 
     await this.prisma.customer.update({
       where: { id },

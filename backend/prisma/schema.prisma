@@ -641,6 +641,7 @@ model CompanySettings {
   nextNoteCorrelative    Int      @default(1)
   orderCorrelativePrefix String   @default("PED-")
   nextOrderCorrelative   Int      @default(1)
+  allowHistoricalDebtEntry Boolean @default(true)
   paymentMethods        Json     @default("[\"Transferencia bancaria\",\"Pago móvil\",\"Efectivo\",\"Zelle\",\"Binance\",\"Depósito\"]")
   joyascoreConfig       Json     @default("{\"punctualityWeight\":50,\"frequencyWeight\":20,\"volumeWeight\":20,\"complianceWeight\":10,\"volumeTarget90Days\":60,\"frequencyTarget90Days\":3}")
   updatedAt             DateTime @updatedAt

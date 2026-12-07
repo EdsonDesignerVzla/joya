@@ -28,6 +28,7 @@ export default function AdminConfiguracionPage() {
         taxRatePercent: Number(form.taxRatePercent),
         noteCorrelativePrefix: form.noteCorrelativePrefix,
         nextNoteCorrelative: Number(form.nextNoteCorrelative),
+        allowHistoricalDebtEntry: Boolean(form.allowHistoricalDebtEntry),
       }),
     });
     setSaved(true);
@@ -80,6 +81,22 @@ export default function AdminConfiguracionPage() {
                 <input type="number" value={form.nextNoteCorrelative} onChange={(e) => setForm({ ...form, nextNoteCorrelative: e.target.value })} className="w-full px-3 py-2.5 rounded-xl bg-[#2B180E] border border-[#C6A15B]/20 text-white" />
               </div>
             </div>
+            <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[#2B180E] border border-[#C6A15B]/20 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.allowHistoricalDebtEntry !== false}
+                onChange={(e) => setForm({ ...form, allowHistoricalDebtEntry: e.target.checked })}
+                className="w-4 h-4 accent-[#C6A15B]"
+              />
+              <div>
+                <span className="text-xs font-semibold text-[#DDBB75] block">
+                  Habilitar excepción de Notas de Cobranza Histórica
+                </span>
+                <span className="text-[11px] text-[#A99B8D]">
+                  Permite registrar deudas de clientes anteriores al sistema al crear un pedido. Desmarque esta opción para eliminar el botón.
+                </span>
+              </div>
+            </label>
             {saved && <p className="text-xs text-[#239B68]">Configuración guardada correctamente.</p>}
             <button type="submit" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C6A15B] text-[#211108] font-semibold">
               <Save className="w-4 h-4" /> Guardar Configuración

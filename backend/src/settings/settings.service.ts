@@ -42,6 +42,9 @@ export class SettingsService {
         ...(dto.nextNoteCorrelative !== undefined
           ? { nextNoteCorrelative: Number(dto.nextNoteCorrelative) }
           : {}),
+        ...(dto.allowHistoricalDebtEntry !== undefined
+          ? { allowHistoricalDebtEntry: Boolean(dto.allowHistoricalDebtEntry) }
+          : {}),
         ...(dto.paymentMethods !== undefined
           ? { paymentMethods: dto.paymentMethods as Prisma.InputJsonValue }
           : {}),
