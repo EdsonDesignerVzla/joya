@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { DollarSign, FileText, Users, Wallet } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { DollarSign, FileText, Package, Users, Wallet } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { KpiCard, StatusBadge } from '@/components/ui';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, formatUsd } from '@/lib/api';
 
 export default function SupervisorDashboard() {
   const [data, setData] = useState<any>(null);
@@ -26,21 +25,21 @@ export default function SupervisorDashboard() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <KpiCard
               label="Ventas del Mes (Facturado)"
-              value={`$${Number(data.salesMonth).toFixed(2)}`}
-              sub={`Hoy: $${Number(data.salesToday).toFixed(2)}`}
+              value={formatUsd(data.salesMonth)}
+              sub={`Hoy: ${formatUsd(data.salesToday)}`}
               icon={<DollarSign className="w-4 h-4" />}
             />
             <KpiCard
               label="Total Cobrado (Efectivo)"
-              value={`$${Number(data.totalCollected).toFixed(2)}`}
-              sub={`Facturado histórico: $${Number(data.totalBilled).toFixed(2)}`}
+              value={formatUsd(data.totalCollected)}
+              sub={`Facturado histórico: ${formatUsd(data.totalBilled)}`}
               tone="green"
               icon={<Wallet className="w-4 h-4" />}
             />
             <KpiCard
               label="Por Cobrar"
-              value={`$${Number(data.totalReceivable).toFixed(2)}`}
-              sub={`Vencido: $${Number(data.overdueAmount).toFixed(2)}`}
+              value={formatUsd(data.totalReceivable)}
+              sub={`Vencido: ${formatUsd(data.overdueAmount)}`}
               tone={data.overdueAmount > 0 ? 'red' : 'orange'}
               icon={<FileText className="w-4 h-4" />}
             />
@@ -54,24 +53,56 @@ export default function SupervisorDashboard() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-5">
-              <h2 className="text-sm font-semibold text-[#DDBB75] mb-4">Ventas por Producto (USD)</h2>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.salesByProduct}>
-                    <XAxis dataKey="name" stroke="#A99B8D" fontSize={10} />
-                    <YAxis stroke="#A99B8D" fontSize={11} />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: '#2B180E', borderColor: '#C6A15B', borderRadius: '12px' }}
-                    />
-                    <Bar dataKey="total" radius={[8, 8, 0, 0]}>
-                      {(data.salesByProduct || []).map((_: any, idx: number) => (
-                        <Cell key={idx} fill={idx % 2 === 0 ? '#C6A15B' : '#DDBB75'} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+            <div className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-5 space-y-4">
+              {(() => {
+                const sorted = [...(data.salesByProduct || [])].sort((a, b) => Number(b.total) - Number(a.total));
+                const grandTotal = sorted.reduce((s, p) => s + Number(p.total || 0), 0);
+                const totalBottles = sorted.reduce((s, p) => s + Number(p.bottles || 0), 0);
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold text-[#DDBB75] flex items-center gap-2">
+                        <Package className="w-4 h-4" /> Ventas por Producto
+                      </h2>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="px-2.5 py-1 rounded-full bg-[#2B180E] text-[#E8E1D7] border border-[#C6A15B]/20">
+                          {totalBottles} bot. equiv.
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-[#C6A15B]/15 text-[#DDBB75] font-semibold border border-[#C6A15B]/30">
+                          {formatUsd(grandTotal)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      {sorted.map((p: any, idx: number) => {
+                        const amount = Number(p.total || 0);
+                        const pct = grandTotal > 0 ? (amount / grandTotal) * 100 : 0;
+                        return (
+                          <div key={p.name || idx} className="p-3 rounded-xl bg-[#2B180E] space-y-2">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-medium text-white">{p.name}</span>
+                              <div className="flex items-center gap-2.5 shrink-0">
+                                <span className="text-[#A99B8D]">{Number(p.bottles || 0)} bot.</span>
+                                <span className="font-bold text-[#DDBB75]">{formatUsd(amount)}</span>
+                                <span className="text-[11px] font-semibold text-[#239B68] w-11 text-right">
+                                  {pct.toFixed(0)}%
+                                </span>
+                              </div>
+                            </div>
+                            <div className="h-2 rounded-full bg-[#352115] overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#C6A15B] to-[#DDBB75] transition-all"
+                                style={{ width: `${Math.max(pct, amount > 0 ? 4 : 0)}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             <div className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-5">
@@ -86,7 +117,7 @@ export default function SupervisorDashboard() {
                         <p className="text-sm font-medium text-white">{s.name}</p>
                         <p className="text-xs text-[#A99B8D]">{s.count} nota(s)</p>
                       </div>
-                      <span className="text-sm font-bold text-[#DDBB75]">${Number(s.total).toFixed(2)}</span>
+                      <span className="text-sm font-bold text-[#DDBB75]">{formatUsd(s.total)}</span>
                     </div>
                   ))}
                 </div>
@@ -141,7 +172,7 @@ export default function SupervisorDashboard() {
                       <td className="py-2.5 text-[#E8E1D7]">{n.customer.businessName}</td>
                       <td className="py-2.5 text-[#A99B8D]">{n.seller.fullName}</td>
                       <td className="py-2.5 text-[#A99B8D]">{new Date(n.issuedAt).toLocaleDateString('es-VE')}</td>
-                      <td className="py-2.5 text-right font-semibold text-[#DDBB75]">${Number(n.total).toFixed(2)}</td>
+                      <td className="py-2.5 text-right font-semibold text-[#DDBB75]">{formatUsd(n.total)}</td>
                       <td className="py-2.5 text-right">
                         <StatusBadge status={n.accountReceivable?.status || n.status} />
                       </td>
