@@ -373,8 +373,9 @@ export default function VendedorHistorialPage() {
                 className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-4 flex items-center justify-between gap-3"
               >
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-semibold text-white">{p.customer.businessName}</p>
+                    <StatusBadge status={p.status} />
                     {p.paymentType === 'ABONO' && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E89A3C]/20 text-[#E89A3C] border border-[#E89A3C]/40">
                         ABONO
@@ -384,6 +385,9 @@ export default function VendedorHistorialPage() {
                   <p className="text-xs text-[#A99B8D]">
                     Nota {p.deliveryNote.correlative} • {p.paymentMethod} • Ref: {p.bankReference || 'N/A'}
                   </p>
+                  {p.adjustmentNote && (
+                    <p className="text-[11px] text-[#E89A3C] font-medium mt-0.5">{p.adjustmentNote}</p>
+                  )}
                   <p className="text-[11px] text-[#A99B8D]">
                     {new Date(p.paymentDate).toLocaleDateString('es-VE')}
                   </p>

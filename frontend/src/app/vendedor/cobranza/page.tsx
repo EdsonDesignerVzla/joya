@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Search, Upload, Wallet, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { ConfirmCountdownModal } from '@/components/ConfirmCountdownModal';
 import { StatusBadge } from '@/components/ui';
 import { apiFetch, formatUsd, UPLOADS_BASE } from '@/lib/api';
 
@@ -19,6 +20,7 @@ export default function VendedorCobranzaPage() {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -44,8 +46,13 @@ export default function VendedorCobranzaPage() {
     setError('');
   };
 
-  const submitPayment = async (e: React.FormEvent) => {
+  const submitPayment = (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
+    setConfirmOpen(true);
+  };
+
+  const executePayment = async () => {
     setError('');
     setSubmitting(true);
     try {
@@ -58,10 +65,12 @@ export default function VendedorCobranzaPage() {
       if (file) fd.append('evidence', file);
 
       await apiFetch('/payments', { method: 'POST', body: fd });
+      setConfirmOpen(false);
       setSelectedAr(null);
       load();
     } catch (err: any) {
       setError(err.message);
+      setConfirmOpen(false);
     } finally {
       setSubmitting(false);
     }
@@ -157,17 +166,25 @@ export default function VendedorCobranzaPage() {
                     <div className="flex flex-wrap gap-2 pt-1">
                       {ar.payments.map((p: any) => {
                         const isAbono = p.paymentType === 'ABONO';
+                        const isAdjusted =
+                          p.reportedAmount != null && Math.abs(Number(p.reportedAmount) - Number(p.amount)) > 0.001;
                         return (
                           <span
                             key={p.id}
                             className={`text-[11px] px-2 py-0.5 rounded border ${
-                              isAbono
-                                ? 'bg-[#E89A3C]/15 border-[#E89A3C]/40 text-[#E89A3C]'
-                                : 'bg-[#2B180E] border-transparent text-[#A99B8D]'
+                              p.status === 'PENDIENTE'
+                                ? 'bg-[#C6A15B]/15 border-[#C6A15B]/40 text-[#DDBB75]'
+                                : p.status === 'RECHAZADO'
+                                  ? 'bg-[#D9534F]/15 border-[#D9534F]/40 text-[#D9534F]'
+                                  : isAbono
+                                    ? 'bg-[#E89A3C]/15 border-[#E89A3C]/40 text-[#E89A3C]'
+                                    : 'bg-[#2B180E] border-transparent text-[#A99B8D]'
                             }`}
                           >
+                            {p.status === 'PENDIENTE' ? 'Por aprobar • ' : p.status === 'RECHAZADO' ? 'Rechazado • ' : ''}
                             {isAbono ? 'ABONO ' : ''}
                             {formatUsd(p.amount)} ({p.paymentMethod})
+                            {isAdjusted && ` [Reportado: ${formatUsd(p.reportedAmount)}]`}
                             {p.evidences?.[0] && (
                               <a
                                 href={`${UPLOADS_BASE}${p.evidences[0].filePath}`}
@@ -289,6 +306,22 @@ export default function VendedorCobranzaPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {selectedAr && (
+        <ConfirmCountdownModal
+          open={confirmOpen}
+          title={
+            Number(amount) < Number(selectedAr.balance) - 0.001
+              ? `Enviar Abono a Aprobación — ${selectedAr.deliveryNote.correlative}`
+              : `Enviar Pago a Aprobación — ${selectedAr.deliveryNote.correlative}`
+          }
+          description={`Cliente: ${selectedAr.customer.businessName}\nMonto: ${formatUsd(amount)}\nMétodo: ${paymentMethod}\n\nEl reporte se enviará a Flujo Comercial para aprobación del Supervisor.`}
+          confirmLabel={Number(amount) < Number(selectedAr.balance) - 0.001 ? 'Confirmar Abono' : 'Confirmar Pago'}
+          loading={submitting}
+          onConfirm={executePayment}
+          onCancel={() => setConfirmOpen(false)}
+        />
       )}
     </AppShell>
   );

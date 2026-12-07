@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { JoyascoreBadge, Pagination, StatusBadge } from '@/components/ui';
+import { ConfirmCountdownModal } from '@/components/ConfirmCountdownModal';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch, formatUsd } from '@/lib/api';
 
@@ -146,32 +147,13 @@ export function CustomerProfileModal({
               <span className="px-2.5 py-1 rounded-xl bg-[#E89A3C]/20 border border-[#E89A3C]/40 text-[11px] font-semibold text-[#E89A3C]">
                 Eliminación pendiente
               </span>
-            ) : !confirmDelete ? (
+            ) : (
               <button
                 onClick={() => setConfirmDelete(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D9534F]/15 border border-[#D9534F]/30 text-xs text-[#D9534F] hover:bg-[#D9534F]/25 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" /> {isVendedor ? 'Solicitar Eliminación' : 'Eliminar'}
               </button>
-            ) : (
-              <div className="flex items-center gap-1.5 bg-[#D9534F]/20 border border-[#D9534F]/40 rounded-xl px-2.5 py-1">
-                <span className="text-[11px] text-[#D9534F]">
-                  {isVendedor ? '¿Enviar al Supervisor?' : '¿Confirmar?'}
-                </span>
-                <button
-                  onClick={handleDelete}
-                  disabled={deleting}
-                  className="text-[11px] font-bold text-white bg-[#D9534F] px-2 py-0.5 rounded-lg cursor-pointer"
-                >
-                  {deleting ? '...' : 'Sí'}
-                </button>
-                <button
-                  onClick={() => setConfirmDelete(false)}
-                  className="text-[11px] text-[#A99B8D] hover:text-white px-1 cursor-pointer"
-                >
-                  No
-                </button>
-              </div>
             )}
             <button onClick={onClose} className="text-[#A99B8D] hover:text-white p-1 cursor-pointer">
               <X className="w-5 h-5" />
@@ -413,6 +395,21 @@ export function CustomerProfileModal({
           )}
         </div>
       </div>
+
+      <ConfirmCountdownModal
+        open={confirmDelete}
+        title={isVendedor ? 'Solicitar Eliminación de Cliente' : 'Eliminar Cliente'}
+        description={
+          isVendedor
+            ? `¿Enviar solicitud al Supervisor para eliminar a "${customer.businessName}" (${customer.rif})?`
+            : `¿Seguro que deseas eliminar al cliente "${customer.businessName}" (${customer.rif})?`
+        }
+        confirmLabel={isVendedor ? 'Enviar Solicitud' : 'Eliminar Cliente'}
+        variant="danger"
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

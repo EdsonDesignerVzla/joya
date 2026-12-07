@@ -6,6 +6,7 @@ import { AppShell } from '@/components/AppShell';
 import { JoyascoreBadge } from '@/components/ui';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { CustomerProfileModal } from '@/components/CustomerProfileModal';
+import { ConfirmCountdownModal } from '@/components/ConfirmCountdownModal';
 import { CustomerFilterButton, EMPTY_CUSTOMER_FILTERS, type CustomerFilters } from '@/components/CustomerFilterBar';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch, formatUsd } from '@/lib/api';
@@ -19,6 +20,8 @@ export default function VendedorClientesPage() {
   const [loading, setLoading] = useState(true);
   const [formTarget, setFormTarget] = useState<any | null | undefined>(undefined);
   const [selected, setSelected] = useState<any>(null);
+  const [deleteTarget, setDeleteTarget] = useState<any>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = async (q = search, f = filters) => {
     setLoading(true);
@@ -46,20 +49,27 @@ export default function VendedorClientesPage() {
     setSelected(detail);
   };
 
-  const handleQuickDelete = async (e: React.MouseEvent, c: any) => {
+  const handleQuickDelete = (e: React.MouseEvent, c: any) => {
     e.stopPropagation();
-    const promptMsg = isVendedor
-      ? `¿Enviar solicitud al Supervisor para eliminar al cliente "${c.businessName}"?`
-      : `¿Eliminar al cliente "${c.businessName}"?`;
-    if (!window.confirm(promptMsg)) return;
-    const res = await apiFetch<{ ok: boolean; requested?: boolean; message?: string }>(
-      `/customers/${c.id}`,
-      { method: 'DELETE' },
-    );
-    if (res?.requested) {
-      window.alert(res.message || 'Solicitud de eliminación enviada al Supervisor');
+    setDeleteTarget(c);
+  };
+
+  const confirmQuickDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await apiFetch<{ ok: boolean; requested?: boolean; message?: string }>(
+        `/customers/${deleteTarget.id}`,
+        { method: 'DELETE' },
+      );
+      setDeleteTarget(null);
+      if (res?.requested) {
+        window.alert(res.message || 'Solicitud de eliminación enviada al Supervisor');
+      }
+      load(search, filters);
+    } finally {
+      setDeleting(false);
     }
-    load(search, filters);
   };
 
   return (
@@ -226,6 +236,22 @@ export default function VendedorClientesPage() {
           }}
         />
       )}
+      <ConfirmCountdownModal
+        open={Boolean(deleteTarget)}
+        title={isVendedor ? 'Solicitar Eliminación de Cliente' : 'Eliminar Cliente'}
+        description={
+          deleteTarget
+            ? isVendedor
+              ? `¿Enviar solicitud al Supervisor para eliminar al cliente "${deleteTarget.businessName}" (${deleteTarget.rif})?`
+              : `¿Seguro que deseas eliminar al cliente "${deleteTarget.businessName}" (${deleteTarget.rif})?`
+            : ''
+        }
+        confirmLabel={isVendedor ? 'Enviar Solicitud' : 'Eliminar Cliente'}
+        variant="danger"
+        loading={deleting}
+        onConfirm={confirmQuickDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </AppShell>
   );
 }

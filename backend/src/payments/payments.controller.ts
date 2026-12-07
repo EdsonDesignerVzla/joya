@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'node:path';
@@ -26,8 +26,32 @@ export class PaymentsController {
 
   @Get()
   @RequirePermissions('payments.read')
-  listPayments(@CurrentUser() user: AuthUser, @Query('customerId') customerId?: string) {
-    return this.paymentsService.listPayments(user, customerId);
+  listPayments(
+    @CurrentUser() user: AuthUser,
+    @Query('customerId') customerId?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.paymentsService.listPayments(user, customerId, status);
+  }
+
+  @Post(':id/approve')
+  @RequirePermissions('notes.approve')
+  approvePayment(
+    @Param('id') id: string,
+    @Body() dto: { approvedAmount?: number; adjustmentNote?: string },
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.paymentsService.approvePayment(id, dto, actor);
+  }
+
+  @Post(':id/reject')
+  @RequirePermissions('notes.approve')
+  rejectPayment(
+    @Param('id') id: string,
+    @Body('reason') reason: string,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.paymentsService.rejectPayment(id, reason, actor);
   }
 
   @Post()

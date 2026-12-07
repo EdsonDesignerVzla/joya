@@ -105,19 +105,23 @@ export default function SupervisorCobranzaPage() {
                     <td className="py-3 text-right">
                       {r.payments?.map((p: any) => {
                         const isAbono = p.paymentType === 'ABONO';
+                        const isPending = p.status === 'PENDIENTE';
+                        const isAdjusted =
+                          p.reportedAmount != null && Math.abs(Number(p.reportedAmount) - Number(p.amount)) > 0.001;
+                        const label = `${isPending ? 'Por aprobar ' : ''}${isAbono ? 'Abono ' : ''}${formatUsd(p.amount)}${isAdjusted ? ` (Rep. ${formatUsd(p.reportedAmount)})` : ''}`;
                         return p.evidences?.[0] ? (
                           <a
                             key={p.id}
                             href={`${UPLOADS_BASE}${p.evidences[0].filePath}`}
                             target="_blank"
                             rel="noreferrer"
-                            className={`ml-2 underline ${isAbono ? 'text-[#E89A3C] font-semibold' : 'text-[#DDBB75]'}`}
+                            className={`ml-2 underline ${isAbono || isAdjusted ? 'text-[#E89A3C] font-semibold' : 'text-[#DDBB75]'}`}
                           >
-                            {isAbono ? `Abono ${formatUsd(p.amount)}` : formatUsd(p.amount)}
+                            {label}
                           </a>
-                        ) : isAbono ? (
+                        ) : isAbono || isPending || isAdjusted ? (
                           <span key={p.id} className="ml-2 text-[#E89A3C] font-semibold">
-                            Abono {formatUsd(p.amount)}
+                            {label}
                           </span>
                         ) : null;
                       })}

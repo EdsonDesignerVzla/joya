@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, CheckCircle2, FileDown, History, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { ConfirmCountdownModal } from '@/components/ConfirmCountdownModal';
 import { JoyaLogo } from '@/components/JoyaLogo';
 import { useAuth } from '@/context/AuthContext';
-import { apiFetch, UPLOADS_BASE } from '@/lib/api';
+import { apiFetch, formatUsd, UPLOADS_BASE } from '@/lib/api';
 
 export default function NuevaNotaPage() {
   const router = useRouter();
@@ -27,6 +28,7 @@ export default function NuevaNotaPage() {
   const [observations, setObservations] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirmOrderOpen, setConfirmOrderOpen] = useState(false);
   const [createdNote, setCreatedNote] = useState<any>(null);
 
   // Historical debt exception modal state
@@ -508,8 +510,8 @@ export default function NuevaNotaPage() {
               <button onClick={() => setStep(4)} className="px-4 py-3 rounded-xl bg-[#2B180E] text-sm">Atrás</button>
               <button
                 disabled={submitting}
-                onClick={confirmNote}
-                className="flex-1 py-3.5 rounded-xl bg-[#C6A15B] hover:bg-[#DDBB75] text-[#211108] font-semibold text-sm disabled:opacity-50"
+                onClick={() => setConfirmOrderOpen(true)}
+                className="flex-1 py-3.5 rounded-xl bg-[#C6A15B] hover:bg-[#DDBB75] text-[#211108] font-semibold text-sm disabled:opacity-50 cursor-pointer"
               >
                 {submitting ? 'Generando Pedido PDF...' : 'Confirmar y Enviar a Flujo Comercial'}
               </button>
@@ -653,6 +655,18 @@ export default function NuevaNotaPage() {
           </div>
         </div>
       )}
+      <ConfirmCountdownModal
+        open={confirmOrderOpen}
+        title="Confirmar Generación de Pedido"
+        description={`Cliente: ${selectedCustomer?.businessName || ''}\nTotal: ${formatUsd(total)}\nCondición: ${paymentCondition}\n\nEl pedido será enviado a Flujo Comercial para aprobación del Supervisor.`}
+        confirmLabel="Generar Pedido"
+        loading={submitting}
+        onConfirm={async () => {
+          setConfirmOrderOpen(false);
+          await confirmNote();
+        }}
+        onCancel={() => setConfirmOrderOpen(false)}
+      />
     </AppShell>
   );
 }

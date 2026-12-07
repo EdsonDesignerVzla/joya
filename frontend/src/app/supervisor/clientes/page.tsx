@@ -6,6 +6,7 @@ import { AppShell } from '@/components/AppShell';
 import { JoyascoreBadge } from '@/components/ui';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { CustomerProfileModal } from '@/components/CustomerProfileModal';
+import { ConfirmCountdownModal } from '@/components/ConfirmCountdownModal';
 import { CustomerFilterButton, EMPTY_CUSTOMER_FILTERS, type CustomerFilters } from '@/components/CustomerFilterBar';
 import { apiFetch, formatUsd } from '@/lib/api';
 
@@ -17,6 +18,8 @@ export default function SupervisorClientesPage() {
   const [search, setSearch] = useState('');
   const [formTarget, setFormTarget] = useState<any | null | undefined>(undefined);
   const [selected, setSelected] = useState<any>(null);
+  const [deleteTarget, setDeleteTarget] = useState<any>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = async () => {
     const [c, s] = await Promise.all([apiFetch('/customers'), apiFetch('/users/sellers')]);
@@ -33,10 +36,20 @@ export default function SupervisorClientesPage() {
     setSelected(detail);
   };
 
-  const handleDelete = async (c: any) => {
-    if (!window.confirm(`¿Aprobar y eliminar al cliente "${c.businessName}"?`)) return;
-    await apiFetch(`/customers/${c.id}`, { method: 'DELETE' });
-    load();
+  const handleDelete = (c: any) => {
+    setDeleteTarget(c);
+  };
+
+  const confirmSupervisorDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await apiFetch(`/customers/${deleteTarget.id}`, { method: 'DELETE' });
+      setDeleteTarget(null);
+      load();
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleRejectDelete = async (c: any) => {
@@ -273,6 +286,20 @@ export default function SupervisorClientesPage() {
           }}
         />
       )}
+      <ConfirmCountdownModal
+        open={Boolean(deleteTarget)}
+        title="Confirmar Eliminación de Cliente"
+        description={
+          deleteTarget
+            ? `¿Aprobar y eliminar al cliente "${deleteTarget.businessName}" (${deleteTarget.rif}) del sistema?`
+            : ''
+        }
+        confirmLabel="Eliminar Cliente"
+        variant="danger"
+        loading={deleting}
+        onConfirm={confirmSupervisorDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </AppShell>
   );
 }

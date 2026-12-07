@@ -495,12 +495,16 @@ model Payment {
   registeredById      String
   registeredBy        User               @relation(fields: [registeredById], references: [id])
   amount              Decimal            @db.Decimal(12, 2)
+  reportedAmount      Decimal?           @db.Decimal(12, 2)
   paymentType         String             @default("PAGO_TOTAL") // PAGO_TOTAL | ABONO
   paymentMethod       String
   paymentDate         DateTime           @default(now())
   bankReference       String?
   notes               String?
-  status              String             @default("CONFIRMADO") // CONFIRMADO | ANULADO
+  adjustmentNote      String?
+  approvedById        String?
+  approvedAt          DateTime?
+  status              String             @default("CONFIRMADO") // PENDIENTE | CONFIRMADO | RECHAZADO | ANULADO
   evidences           PaymentEvidence[]
   createdAt           DateTime           @default(now())
 
