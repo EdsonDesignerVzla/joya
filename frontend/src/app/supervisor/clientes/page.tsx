@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Edit3, Eye, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertTriangle, Check, Edit3, Eye, Plus, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { JoyascoreBadge } from '@/components/ui';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
@@ -34,10 +34,17 @@ export default function SupervisorClientesPage() {
   };
 
   const handleDelete = async (c: any) => {
-    if (!window.confirm(`¿Eliminar al cliente "${c.businessName}"?`)) return;
+    if (!window.confirm(`¿Aprobar y eliminar al cliente "${c.businessName}"?`)) return;
     await apiFetch(`/customers/${c.id}`, { method: 'DELETE' });
     load();
   };
+
+  const handleRejectDelete = async (c: any) => {
+    await apiFetch(`/customers/${c.id}/reject-delete`, { method: 'POST' });
+    load();
+  };
+
+  const pendingDeletes = customers.filter((c) => Boolean(c.deleteRequestedAt));
 
   const filtered = customers.filter((c) => {
     const matchesSeller =
@@ -101,6 +108,46 @@ export default function SupervisorClientesPage() {
             </button>
           </div>
         </div>
+
+        {/* Pending Delete Requests Banner */}
+        {pendingDeletes.length > 0 && (
+          <div className="rounded-2xl bg-[#D9534F]/10 border border-[#D9534F]/35 p-4 space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#E89A3C]">
+              <AlertTriangle className="w-4 h-4" />
+              <span>Solicitudes de Eliminación de Clientes ({pendingDeletes.length})</span>
+            </div>
+            <div className="space-y-2">
+              {pendingDeletes.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex flex-wrap items-center justify-between gap-2 bg-[#2B180E] border border-[#C6A15B]/20 rounded-xl px-3.5 py-2.5 text-xs"
+                >
+                  <div>
+                    <span className="font-semibold text-white">{c.businessName}</span>
+                    <span className="text-[#A99B8D] ml-2">({c.rif})</span>
+                    {c.deleteReason && (
+                      <p className="text-[11px] text-[#A99B8D] mt-0.5">Motivo: {c.deleteReason}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleDelete(c)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#D9534F] text-white font-semibold hover:bg-red-600 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" /> Aprobar Eliminación
+                    </button>
+                    <button
+                      onClick={() => handleRejectDelete(c)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#352115] border border-[#C6A15B]/25 text-[#E8E1D7] hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" /> Rechazar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-5 overflow-x-auto">
           {filtered.length === 0 ? (

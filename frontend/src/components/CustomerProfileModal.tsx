@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { JoyascoreBadge, Pagination, StatusBadge } from '@/components/ui';
+import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 
 interface CustomerProfileModalProps {
@@ -30,6 +31,8 @@ export function CustomerProfileModal({
   onEdit,
   onDeleted,
 }: CustomerProfileModalProps) {
+  const { user } = useAuth();
+  const isVendedor = user?.roleCode === 'VENDEDOR';
   const [showHistory, setShowHistory] = useState(true);
   const [notesPage, setNotesPage] = useState(1);
   const NOTES_PAGE_SIZE = 5;
@@ -98,8 +101,16 @@ export function CustomerProfileModal({
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      await apiFetch(`/customers/${customer.id}`, { method: 'DELETE' });
-      onDeleted();
+      const res = await apiFetch<{ ok: boolean; requested?: boolean }>(`/customers/${customer.id}`, {
+        method: 'DELETE',
+      });
+      setConfirmDelete(false);
+      setDeleting(false);
+      if (res?.requested) {
+        onRefresh();
+      } else {
+        onDeleted();
+      }
     } catch (err: any) {
       setGpsError(err.message || 'No se pudo eliminar el cliente');
       setDeleting(false);
@@ -131,16 +142,22 @@ export function CustomerProfileModal({
             >
               <Edit3 className="w-3.5 h-3.5" /> Editar
             </button>
-            {!confirmDelete ? (
+            {customer.deleteRequestedAt ? (
+              <span className="px-2.5 py-1 rounded-xl bg-[#E89A3C]/20 border border-[#E89A3C]/40 text-[11px] font-semibold text-[#E89A3C]">
+                Eliminación pendiente
+              </span>
+            ) : !confirmDelete ? (
               <button
                 onClick={() => setConfirmDelete(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D9534F]/15 border border-[#D9534F]/30 text-xs text-[#D9534F] hover:bg-[#D9534F]/25 cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Eliminar
+                <Trash2 className="w-3.5 h-3.5" /> {isVendedor ? 'Solicitar Eliminación' : 'Eliminar'}
               </button>
             ) : (
               <div className="flex items-center gap-1.5 bg-[#D9534F]/20 border border-[#D9534F]/40 rounded-xl px-2.5 py-1">
-                <span className="text-[11px] text-[#D9534F]">¿Confirmar?</span>
+                <span className="text-[11px] text-[#D9534F]">
+                  {isVendedor ? '¿Enviar al Supervisor?' : '¿Confirmar?'}
+                </span>
                 <button
                   onClick={handleDelete}
                   disabled={deleting}

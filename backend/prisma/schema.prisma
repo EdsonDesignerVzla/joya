@@ -157,6 +157,9 @@ model Customer {
   creditDays         Int                 @default(0)
   isActive           Boolean             @default(true)
   deletedAt          DateTime?
+  deleteRequestedAt  DateTime?
+  deleteRequestedById String?
+  deleteReason       String?
   locations          CustomerLocation[]
   visits             CustomerVisit[]
   reputation         CustomerReputation?

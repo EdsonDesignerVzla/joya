@@ -49,7 +49,13 @@ export class CustomersController {
 
   @Delete(':id')
   @RequirePermissions('customers.delete')
-  remove(@Param('id') id: string, @CurrentUser() actor: AuthUser) {
-    return this.customersService.softDelete(id, actor);
+  remove(@Param('id') id: string, @Query('reason') reason: string | undefined, @CurrentUser() actor: AuthUser) {
+    return this.customersService.softDelete(id, actor, reason);
+  }
+
+  @Post(':id/reject-delete')
+  @RequirePermissions('customers.assign_seller')
+  rejectDelete(@Param('id') id: string, @CurrentUser() actor: AuthUser) {
+    return this.customersService.rejectDelete(id, actor);
   }
 }

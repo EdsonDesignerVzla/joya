@@ -7,9 +7,12 @@ import { JoyascoreBadge } from '@/components/ui';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { CustomerProfileModal } from '@/components/CustomerProfileModal';
 import { CustomerFilterButton, EMPTY_CUSTOMER_FILTERS, type CustomerFilters } from '@/components/CustomerFilterBar';
+import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 
 export default function VendedorClientesPage() {
+  const { user } = useAuth();
+  const isVendedor = user?.roleCode === 'VENDEDOR';
   const [customers, setCustomers] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<CustomerFilters>(EMPTY_CUSTOMER_FILTERS);
@@ -45,9 +48,18 @@ export default function VendedorClientesPage() {
 
   const handleQuickDelete = async (e: React.MouseEvent, c: any) => {
     e.stopPropagation();
-    if (!window.confirm(`¿Eliminar al cliente "${c.businessName}"?`)) return;
-    await apiFetch(`/customers/${c.id}`, { method: 'DELETE' });
-    load(search);
+    const promptMsg = isVendedor
+      ? `¿Enviar solicitud al Supervisor para eliminar al cliente "${c.businessName}"?`
+      : `¿Eliminar al cliente "${c.businessName}"?`;
+    if (!window.confirm(promptMsg)) return;
+    const res = await apiFetch<{ ok: boolean; requested?: boolean; message?: string }>(
+      `/customers/${c.id}`,
+      { method: 'DELETE' },
+    );
+    if (res?.requested) {
+      window.alert(res.message || 'Solicitud de eliminación enviada al Supervisor');
+    }
+    load(search, filters);
   };
 
   return (
@@ -130,6 +142,11 @@ export default function VendedorClientesPage() {
                     >
                       <MapPin className="w-3 h-3" /> {hasGps ? 'GPS' : 'Sin GPS'}
                     </span>
+                    {c.deleteRequestedAt && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#E89A3C]/20 text-[#E89A3C] border border-[#E89A3C]/40 font-semibold">
+                        Eliminación pendiente
+                      </span>
+                    )}
                   </div>
 
                   {debt > 0 && owedCorrelatives && (

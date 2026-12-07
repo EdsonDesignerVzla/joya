@@ -331,17 +331,55 @@ export class CustomersService {
     return loc;
   }
 
-  async softDelete(id: string, actor: AuthUser) {
+  async softDelete(id: string, actor: AuthUser, reason?: string) {
     const prev = await this.prisma.customer.findUnique({ where: { id } });
     if (!prev) throw new NotFoundException('Cliente no encontrado');
 
-    if (actor.roleCode === 'VENDEDOR' && prev.sellerId && prev.sellerId !== actor.id) {
-      throw new ForbiddenException('Solo puede eliminar clientes asignados a su cartera');
+    if (actor.roleCode === 'VENDEDOR') {
+      if (prev.sellerId && prev.sellerId !== actor.id) {
+        throw new ForbiddenException('Solo puede solicitar eliminación de clientes asignados a su cartera');
+      }
+
+      await this.prisma.customer.update({
+        where: { id },
+        data: {
+          deleteRequestedAt: new Date(),
+          deleteRequestedById: actor.id,
+          deleteReason: reason?.trim() || 'Solicitado por vendedor',
+        },
+      });
+
+      await this.audit.log({
+        userId: actor.id,
+        action: 'REQUEST_DELETE_CUSTOMER',
+        entity: 'customers',
+        entityId: id,
+        reason: reason?.trim() || 'Solicitud de eliminación enviada al Supervisor',
+      });
+
+      await this.notifications.create({
+        targetRoleCode: 'SUPERVISOR',
+        type: 'CUSTOMER_DELETE_REQUEST',
+        title: `Solicitud de eliminar cliente: ${prev.businessName}`,
+        message: `${actor.fullName} solicitó eliminar al cliente ${prev.businessName} (${prev.rif}). Requiere aprobación.`,
+        entityType: 'customers',
+        entityId: id,
+      });
+
+      return {
+        ok: true,
+        requested: true,
+        message: 'Solicitud de eliminación enviada al Supervisor para su aprobación',
+      };
     }
 
     await this.prisma.customer.update({
       where: { id },
-      data: { isActive: false, deletedAt: new Date() },
+      data: {
+        isActive: false,
+        deletedAt: new Date(),
+        deleteRequestedAt: null,
+      },
     });
 
     await this.audit.log({
@@ -349,7 +387,33 @@ export class CustomersService {
       action: 'DEACTIVATE_CUSTOMER',
       entity: 'customers',
       entityId: id,
-      reason: 'Baja lógica de cliente',
+      reason: prev.deleteRequestedAt
+        ? `Eliminación aprobada por ${actor.fullName}`
+        : 'Baja lógica de cliente',
+    });
+
+    return { ok: true, requested: false };
+  }
+
+  async rejectDelete(id: string, actor: AuthUser) {
+    const prev = await this.prisma.customer.findUnique({ where: { id } });
+    if (!prev) throw new NotFoundException('Cliente no encontrado');
+
+    await this.prisma.customer.update({
+      where: { id },
+      data: {
+        deleteRequestedAt: null,
+        deleteRequestedById: null,
+        deleteReason: null,
+      },
+    });
+
+    await this.audit.log({
+      userId: actor.id,
+      action: 'REJECT_DELETE_CUSTOMER',
+      entity: 'customers',
+      entityId: id,
+      reason: `Solicitud de eliminación rechazada por ${actor.fullName}`,
     });
 
     return { ok: true };
