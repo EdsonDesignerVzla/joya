@@ -49,8 +49,7 @@ export default function SupervisorCobranzaPage() {
           <div className="flex items-center gap-1.5 bg-[#352115] border border-[#C6A15B]/20 rounded-xl p-1 text-xs">
             {[
               { id: 'ALL', label: 'Todas' },
-              { id: 'SYSTEM', label: 'Pedido Sistema' },
-              { id: 'HISTORICAL', label: 'Deuda Heredada' },
+              { id: 'HISTORICAL', label: 'Deudas Heredadas' },
             ].map((opt) => (
               <button
                 key={opt.id}
@@ -73,7 +72,6 @@ export default function SupervisorCobranzaPage() {
             <thead className="text-[#A99B8D] border-b border-[#C6A15B]/15">
               <tr>
                 <th className="py-2.5">Nota</th>
-                <th className="py-2.5">Origen</th>
                 <th className="py-2.5">Cliente</th>
                 <th className="py-2.5">Vencimiento</th>
                 <th className="py-2.5 text-right">Original</th>
@@ -87,18 +85,16 @@ export default function SupervisorCobranzaPage() {
               {filtered.map((r) => {
                 const hist = isHistoricalDebt(r);
                 return (
-                  <tr key={r.id}>
-                    <td className="py-3 font-semibold text-white">{r.deliveryNote.correlative}</td>
-                    <td className="py-3">
-                      {hist ? (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E89A3C]/20 text-[#E89A3C] border border-[#E89A3C]/40">
-                          Deuda Heredada
-                        </span>
-                      ) : (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#C6A15B]/15 text-[#DDBB75] border border-[#C6A15B]/30">
-                          Pedido Sistema
-                        </span>
-                      )}
+                  <tr key={r.id} className={hist ? 'bg-[#E89A3C]/5' : ''}>
+                    <td className="py-3 font-semibold text-white">
+                      <div className="flex items-center gap-2">
+                        <span>{r.deliveryNote.correlative}</span>
+                        {hist && (
+                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E89A3C]/20 text-[#E89A3C] border border-[#E89A3C]/40">
+                            Deuda Heredada
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 text-[#E8E1D7]">{r.customer.businessName}</td>
                     <td className="py-3 text-[#A99B8D]">{new Date(r.dueDate).toLocaleDateString('es-VE')}</td>

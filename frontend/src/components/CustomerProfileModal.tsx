@@ -350,13 +350,9 @@ export function CustomerProfileModal({
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-white">{n.correlative}</span>
-                          {((n.items && n.items.length === 0) || n.correlative?.startsWith('HIST-')) ? (
+                          {((n.items && n.items.length === 0) || n.correlative?.startsWith('HIST-')) && (
                             <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#E89A3C]/20 text-[#E89A3C]">
                               Deuda Heredada
-                            </span>
-                          ) : (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#C6A15B]/15 text-[#DDBB75]">
-                              Pedido Sistema
                             </span>
                           )}
                           <span className="text-[#A99B8D]">

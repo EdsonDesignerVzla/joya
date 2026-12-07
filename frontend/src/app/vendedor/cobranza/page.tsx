@@ -107,8 +107,7 @@ export default function VendedorCobranzaPage() {
           <div className="flex items-center gap-1.5 bg-[#352115] border border-[#C6A15B]/20 rounded-xl p-1 text-xs">
             {[
               { id: 'ALL', label: 'Todas' },
-              { id: 'SYSTEM', label: 'Pedido Sistema' },
-              { id: 'HISTORICAL', label: 'Deuda Heredada' },
+              { id: 'HISTORICAL', label: 'Deudas Heredadas' },
             ].map((opt) => (
               <button
                 key={opt.id}
@@ -142,13 +141,9 @@ export default function VendedorCobranzaPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-white">{ar.customer.businessName}</span>
                     <StatusBadge status={ar.status} />
-                    {isHistoricalDebt(ar) ? (
+                    {isHistoricalDebt(ar) && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E89A3C]/20 text-[#E89A3C] border border-[#E89A3C]/40">
                         Deuda Heredada
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#C6A15B]/15 text-[#DDBB75] border border-[#C6A15B]/30">
-                        Pedido Sistema
                       </span>
                     )}
                   </div>
