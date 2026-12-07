@@ -68,6 +68,9 @@ export class JoyascoreService {
         else if (diffDays <= 15) pts = 60;
         else if (diffDays <= 30) pts = 30;
         else pts = 0;
+      } else if (note.items.length === 0 && Number(ar.balance) > 0) {
+        // Inherited historical debt still unpaid counts as overdue/bad punctuality
+        pts = 0;
       } else if (ar.dueDate < now && Number(ar.balance) > 0) {
         const diffDays = Math.floor((now.getTime() - ar.dueDate.getTime()) / (1000 * 60 * 60 * 24));
         if (diffDays <= 5) pts = 80;
@@ -83,9 +86,9 @@ export class JoyascoreService {
     const punctualityScore =
       punctualityWeightTotal > 0 ? Math.round((punctualitySum / punctualityWeightTotal) * 10) / 10 : 100;
 
-    // 2. Frequency last 90 days (20%)
+    // 2. Frequency last 90 days (20%) - exclude inherited debts without items
     const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
-    const recentNotes = notes.filter((n) => n.issuedAt >= ninetyDaysAgo);
+    const recentNotes = notes.filter((n) => n.issuedAt >= ninetyDaysAgo && n.items.length > 0);
     const freqTarget = cfg.frequencyTarget90Days || 3;
     const frequencyScore = Math.min(100, Math.round((recentNotes.length / freqTarget) * 1000) / 10);
 

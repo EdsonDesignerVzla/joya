@@ -521,6 +521,8 @@ export class DeliveryNotesService {
       return createdNote;
     });
 
+    await this.joyascore.recalculate(customer.id);
+
     await this.audit.log({
       userId: actor.id,
       action: 'CREATE_HISTORICAL_DEBT',
