@@ -6,11 +6,13 @@ import { mkdirSync } from 'node:fs';
 import { PaymentsService } from './payments.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
+import { RequireRoles } from '../auth/decorators/roles.decorator.js';
 import { CurrentUser, type AuthUser } from '../auth/decorators/current-user.decorator.js';
 
 @Controller('payments')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard, RolesGuard)
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
@@ -35,7 +37,7 @@ export class PaymentsController {
   }
 
   @Post(':id/approve')
-  @RequirePermissions('notes.approve')
+  @RequireRoles('SUPERVISOR', 'ADMIN_MASTER')
   approvePayment(
     @Param('id') id: string,
     @Body() dto: { approvedAmount?: number; adjustmentNote?: string },
@@ -45,7 +47,7 @@ export class PaymentsController {
   }
 
   @Post(':id/reject')
-  @RequirePermissions('notes.approve')
+  @RequireRoles('SUPERVISOR', 'ADMIN_MASTER')
   rejectPayment(
     @Param('id') id: string,
     @Body('reason') reason: string,
