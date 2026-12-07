@@ -106,3 +106,51 @@ export function StatusBadge({ status }: { status: string }) {
     </span>
   );
 }
+
+export function Pagination({
+  page,
+  totalItems,
+  pageSize,
+  onPageChange,
+}: {
+  page: number;
+  totalItems: number;
+  pageSize: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  if (totalItems <= pageSize) return null;
+
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const start = (safePage - 1) * pageSize + 1;
+  const end = Math.min(totalItems, safePage * pageSize);
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
+      <span className="text-[#A99B8D]">
+        Mostrando {start}–{end} de {totalItems}
+      </span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+          className="px-3 py-1.5 rounded-lg bg-[#352115] border border-[#C6A15B]/25 text-[#DDBB75] disabled:opacity-40 cursor-pointer"
+        >
+          Anterior
+        </button>
+        <span className="text-[#E8E1D7] font-medium">
+          Página {safePage} de {totalPages}
+        </span>
+        <button
+          type="button"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(safePage + 1)}
+          className="px-3 py-1.5 rounded-lg bg-[#352115] border border-[#C6A15B]/25 text-[#DDBB75] disabled:opacity-40 cursor-pointer"
+        >
+          Siguiente
+        </button>
+      </div>
+    </div>
+  );
+}

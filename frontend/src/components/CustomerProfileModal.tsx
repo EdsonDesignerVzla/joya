@@ -12,7 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { JoyascoreBadge, StatusBadge } from '@/components/ui';
+import { JoyascoreBadge, Pagination, StatusBadge } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
 
 interface CustomerProfileModalProps {
@@ -31,6 +31,8 @@ export function CustomerProfileModal({
   onDeleted,
 }: CustomerProfileModalProps) {
   const [showHistory, setShowHistory] = useState(true);
+  const [notesPage, setNotesPage] = useState(1);
+  const NOTES_PAGE_SIZE = 5;
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -339,7 +341,9 @@ export function CustomerProfileModal({
               </p>
             ) : (
               <div className="space-y-2">
-                {notes.map((n: any) => {
+                {notes
+                  .slice((notesPage - 1) * NOTES_PAGE_SIZE, notesPage * NOTES_PAGE_SIZE)
+                  .map((n: any) => {
                   const ar = n.accountReceivable;
                   const owes = ar && ['PENDIENTE', 'ABONO_PARCIAL', 'VENCIDA'].includes(ar.status);
                   return (
@@ -375,6 +379,12 @@ export function CustomerProfileModal({
                     </div>
                   );
                 })}
+                <Pagination
+                  page={notesPage}
+                  totalItems={notes.length}
+                  pageSize={NOTES_PAGE_SIZE}
+                  onPageChange={setNotesPage}
+                />
               </div>
             )
           )}

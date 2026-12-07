@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, FileDown, Search } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { StatusBadge } from '@/components/ui';
+import { StatusBadge, Pagination } from '@/components/ui';
 import { apiFetch, UPLOADS_BASE } from '@/lib/api';
 
 const MONTH_NAMES = [
@@ -22,6 +22,8 @@ export default function VendedorHistorialPage() {
   const [payments, setPayments] = useState<any[]>([]);
   const [tab, setTab] = useState<'notes' | 'orders' | 'payments'>('notes');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [selectedDate, setSelectedDate] = useState(''); // '' = all days
   const [todayStr, setTodayStr] = useState('');
   const [calOpen, setCalOpen] = useState(false);
@@ -93,6 +95,13 @@ export default function VendedorHistorialPage() {
       matchSearch(p.customer.businessName, p.deliveryNote.correlative),
   );
 
+  const activeList = tab === 'notes' ? filteredNotes : tab === 'orders' ? filteredOrders : filteredPayments;
+  const totalPages = Math.max(1, Math.ceil(activeList.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedNotes = filteredNotes.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pagedOrders = filteredOrders.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pagedPayments = filteredPayments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   const formattedSelected = selectedDate
     ? `${selectedDate.slice(8, 10)}/${selectedDate.slice(5, 7)}/${selectedDate.slice(0, 4)}`
     : 'Todas las fechas';
@@ -143,7 +152,10 @@ export default function VendedorHistorialPage() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Buscar cliente por nombre o razón social..."
               className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-xs text-white placeholder-[#A99B8D]"
             />
@@ -208,7 +220,7 @@ export default function VendedorHistorialPage() {
         {/* Tabs */}
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => setTab('notes')}
+            onClick={() => { setTab('notes'); setPage(1); }}
             className={`px-3.5 py-2 rounded-xl text-xs font-medium cursor-pointer ${
               tab === 'notes' ? 'bg-[#C6A15B] text-[#211108] font-semibold' : 'bg-[#352115] text-[#E8E1D7]'
             }`}
@@ -216,7 +228,7 @@ export default function VendedorHistorialPage() {
             Notas Emitidas ({filteredNotes.length})
           </button>
           <button
-            onClick={() => setTab('orders')}
+            onClick={() => { setTab('orders'); setPage(1); }}
             className={`px-3.5 py-2 rounded-xl text-xs font-medium cursor-pointer ${
               tab === 'orders' ? 'bg-[#C6A15B] text-[#211108] font-semibold' : 'bg-[#352115] text-[#E8E1D7]'
             }`}
@@ -224,7 +236,7 @@ export default function VendedorHistorialPage() {
             Pedidos ({filteredOrders.length})
           </button>
           <button
-            onClick={() => setTab('payments')}
+            onClick={() => { setTab('payments'); setPage(1); }}
             className={`px-3.5 py-2 rounded-xl text-xs font-medium cursor-pointer ${
               tab === 'payments' ? 'bg-[#C6A15B] text-[#211108] font-semibold' : 'bg-[#352115] text-[#E8E1D7]'
             }`}
@@ -240,7 +252,7 @@ export default function VendedorHistorialPage() {
             </div>
           ) : (
             <div className="space-y-2.5">
-              {filteredNotes.map((n) => (
+              {pagedNotes.map((n) => (
                 <div
                   key={n.id}
                   className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-4 flex items-center justify-between gap-3"
@@ -302,7 +314,7 @@ export default function VendedorHistorialPage() {
             </div>
           ) : (
             <div className="space-y-2.5">
-              {filteredOrders.map((o) => (
+              {pagedOrders.map((o) => (
                 <div
                   key={o.id}
                   className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-4 flex items-center justify-between gap-3"
@@ -355,7 +367,7 @@ export default function VendedorHistorialPage() {
           </div>
         ) : (
           <div className="space-y-2.5">
-            {filteredPayments.map((p) => (
+            {pagedPayments.map((p) => (
               <div
                 key={p.id}
                 className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-4 flex items-center justify-between gap-3"
@@ -386,6 +398,13 @@ export default function VendedorHistorialPage() {
             ))}
           </div>
         )}
+
+        <Pagination
+          page={safePage}
+          totalItems={activeList.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+        />
       </div>
     </AppShell>
   );
