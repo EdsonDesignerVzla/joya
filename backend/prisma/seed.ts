@@ -255,7 +255,7 @@ async function main() {
   const initialProducts = [
     {
       sku: 'JC-CAJA-ANEJO',
-      name: 'Caja de Ron Añejo',
+      name: 'Caja de Ron Añejo (6 botellas)',
       brand: 'Joya Colonial',
       rumType: 'Ron Añejo',
       presentation: 'CAJA',
@@ -268,7 +268,7 @@ async function main() {
     },
     {
       sku: 'JC-CAJA-ULTRA',
-      name: 'Caja de Ron Ultra Añejo',
+      name: 'Caja de Ron Ultra Añejo (4 botellas)',
       brand: 'Joya Colonial',
       rumType: 'Ron Ultra Añejo',
       presentation: 'CAJA',
