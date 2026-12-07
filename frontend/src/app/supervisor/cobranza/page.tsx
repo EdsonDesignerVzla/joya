@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/ui';
-import { apiFetch, UPLOADS_BASE } from '@/lib/api';
+import { apiFetch, formatUsd, UPLOADS_BASE } from '@/lib/api';
 
 const isHistoricalDebt = (r: any) =>
   r?.deliveryNote?._count?.items === 0 ||
@@ -98,24 +98,29 @@ export default function SupervisorCobranzaPage() {
                     </td>
                     <td className="py-3 text-[#E8E1D7]">{r.customer.businessName}</td>
                     <td className="py-3 text-[#A99B8D]">{new Date(r.dueDate).toLocaleDateString('es-VE')}</td>
-                    <td className="py-3 text-right">${Number(r.originalAmount).toFixed(2)}</td>
-                    <td className="py-3 text-right text-[#239B68]">${Number(r.paidAmount).toFixed(2)}</td>
-                    <td className="py-3 text-right font-semibold text-[#DDBB75]">${Number(r.balance).toFixed(2)}</td>
+                    <td className="py-3 text-right">{formatUsd(r.originalAmount)}</td>
+                    <td className="py-3 text-right text-[#239B68]">{formatUsd(r.paidAmount)}</td>
+                    <td className="py-3 text-right font-semibold text-[#DDBB75]">{formatUsd(r.balance)}</td>
                     <td className="py-3 text-center"><StatusBadge status={r.status} /></td>
                     <td className="py-3 text-right">
-                      {r.payments?.map((p: any) =>
-                        p.evidences?.[0] ? (
+                      {r.payments?.map((p: any) => {
+                        const isAbono = p.paymentType === 'ABONO';
+                        return p.evidences?.[0] ? (
                           <a
                             key={p.id}
                             href={`${UPLOADS_BASE}${p.evidences[0].filePath}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="ml-2 text-[#DDBB75] underline"
+                            className={`ml-2 underline ${isAbono ? 'text-[#E89A3C] font-semibold' : 'text-[#DDBB75]'}`}
                           >
-                            ${Number(p.amount).toFixed(0)}
+                            {isAbono ? `Abono ${formatUsd(p.amount)}` : formatUsd(p.amount)}
                           </a>
-                        ) : null,
-                      )}
+                        ) : isAbono ? (
+                          <span key={p.id} className="ml-2 text-[#E89A3C] font-semibold">
+                            Abono {formatUsd(p.amount)}
+                          </span>
+                        ) : null;
+                      })}
                     </td>
                   </tr>
                 );

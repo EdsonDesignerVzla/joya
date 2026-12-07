@@ -108,6 +108,9 @@ export class PaymentsService {
         );
       }
 
+      const isAbono = amount < Number(ar.balance) - 0.001;
+      const paymentType = isAbono ? 'ABONO' : 'PAGO_TOTAL';
+
       const payment = await tx.payment.create({
         data: {
           accountReceivableId: ar.id,
@@ -115,6 +118,7 @@ export class PaymentsService {
           customerId: ar.customerId,
           registeredById: actor.id,
           amount,
+          paymentType,
           paymentMethod: dto.paymentMethod || 'Transferencia bancaria',
           paymentDate: dto.paymentDate ? new Date(dto.paymentDate) : new Date(),
           bankReference: dto.bankReference?.trim() || null,

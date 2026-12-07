@@ -8,7 +8,7 @@ import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { CustomerProfileModal } from '@/components/CustomerProfileModal';
 import { CustomerFilterButton, EMPTY_CUSTOMER_FILTERS, type CustomerFilters } from '@/components/CustomerFilterBar';
 import { useAuth } from '@/context/AuthContext';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, formatUsd } from '@/lib/api';
 
 export default function VendedorClientesPage() {
   const { user } = useAuth();
@@ -157,7 +157,7 @@ export default function VendedorClientesPage() {
 
                   <div className="flex items-center justify-between pt-2 border-t border-[#C6A15B]/10 text-xs">
                     {debt > 0 ? (
-                      <span className="text-[#E89A3C] font-semibold">Debe: ${debt.toFixed(2)}</span>
+                      <span className="text-[#E89A3C] font-semibold">Debe: {formatUsd(debt)}</span>
                     ) : (
                       <span className="text-[#239B68]">Al día ($0.00)</span>
                     )}

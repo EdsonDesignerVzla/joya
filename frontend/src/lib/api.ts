@@ -14,6 +14,14 @@ const API_BASE = resolveApiBase();
 
 export const UPLOADS_BASE = API_BASE.replace(/\/api$/, '');
 
+export function formatUsd(value: number | string | null | undefined): string {
+  const num = Number(value ?? 0);
+  return `$${new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(isNaN(num) ? 0 : num)}`;
+}
+
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null;
   return sessionStorage.getItem('joya_access_token') || localStorage.getItem('joya_access_token');

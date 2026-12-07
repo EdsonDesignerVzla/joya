@@ -7,7 +7,7 @@ import { JoyascoreBadge } from '@/components/ui';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { CustomerProfileModal } from '@/components/CustomerProfileModal';
 import { CustomerFilterButton, EMPTY_CUSTOMER_FILTERS, type CustomerFilters } from '@/components/CustomerFilterBar';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, formatUsd } from '@/lib/api';
 
 export default function SupervisorClientesPage() {
   const [customers, setCustomers] = useState<any[]>([]);
@@ -190,7 +190,7 @@ export default function SupervisorClientesPage() {
                       <td className="py-3 px-3">
                         {debt > 0 ? (
                           <div>
-                            <span className="text-[#E89A3C] font-semibold">${debt.toFixed(2)}</span>
+                            <span className="text-[#E89A3C] font-semibold">{formatUsd(debt)}</span>
                             {owedCorrelatives && (
                               <p className="text-[10px] text-[#A99B8D] truncate max-w-[140px]">
                                 {owedCorrelatives}

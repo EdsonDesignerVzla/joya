@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Search, Upload, Wallet, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/ui';
-import { apiFetch, UPLOADS_BASE } from '@/lib/api';
+import { apiFetch, formatUsd, UPLOADS_BASE } from '@/lib/api';
 
 export default function VendedorCobranzaPage() {
   const [receivables, setReceivables] = useState<any[]>([]);
@@ -151,25 +151,36 @@ export default function VendedorCobranzaPage() {
                     Nota {ar.deliveryNote.correlative} • Vence: {new Date(ar.dueDate).toLocaleDateString('es-VE')}
                   </p>
                   <p className="text-xs text-[#E8E1D7]">
-                    Original: ${Number(ar.originalAmount).toFixed(2)} • Pagado: ${Number(ar.paidAmount).toFixed(2)}
+                    Original: {formatUsd(ar.originalAmount)} • Pagado: {formatUsd(ar.paidAmount)}
                   </p>
                   {ar.payments?.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
-                      {ar.payments.map((p: any) => (
-                        <span key={p.id} className="text-[11px] px-2 py-0.5 rounded bg-[#2B180E] text-[#A99B8D]">
-                          ${Number(p.amount).toFixed(2)} ({p.paymentMethod})
-                          {p.evidences?.[0] && (
-                            <a
-                              href={`${UPLOADS_BASE}${p.evidences[0].filePath}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="ml-1 text-[#DDBB75] underline"
-                            >
-                              Comprobante
-                            </a>
-                          )}
-                        </span>
-                      ))}
+                      {ar.payments.map((p: any) => {
+                        const isAbono = p.paymentType === 'ABONO';
+                        return (
+                          <span
+                            key={p.id}
+                            className={`text-[11px] px-2 py-0.5 rounded border ${
+                              isAbono
+                                ? 'bg-[#E89A3C]/15 border-[#E89A3C]/40 text-[#E89A3C]'
+                                : 'bg-[#2B180E] border-transparent text-[#A99B8D]'
+                            }`}
+                          >
+                            {isAbono ? 'ABONO ' : ''}
+                            {formatUsd(p.amount)} ({p.paymentMethod})
+                            {p.evidences?.[0] && (
+                              <a
+                                href={`${UPLOADS_BASE}${p.evidences[0].filePath}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="ml-1 text-[#DDBB75] underline"
+                              >
+                                {isAbono ? 'Soporte (Abono)' : 'Comprobante'}
+                              </a>
+                            )}
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -177,7 +188,7 @@ export default function VendedorCobranzaPage() {
                 <div className="flex items-center justify-between sm:flex-col sm:items-end gap-2">
                   <div className="text-right">
                     <span className="text-[11px] text-[#A99B8D] block">Saldo Pendiente</span>
-                    <span className="text-lg font-bold text-[#DDBB75]">${Number(ar.balance).toFixed(2)}</span>
+                    <span className="text-lg font-bold text-[#DDBB75]">{formatUsd(ar.balance)}</span>
                   </div>
                   {ar.status !== 'PAGADA' && Number(ar.balance) > 0 && (
                     <button
@@ -206,7 +217,7 @@ export default function VendedorCobranzaPage() {
               </button>
             </div>
             <p className="text-xs text-[#E8E1D7]">
-              Cliente: {selectedAr.customer.businessName} • Saldo: <strong>${Number(selectedAr.balance).toFixed(2)}</strong>
+              Cliente: {selectedAr.customer.businessName} • Saldo: <strong>{formatUsd(selectedAr.balance)}</strong>
             </p>
             {error && <div className="p-2.5 rounded-xl bg-[#D9534F]/20 text-xs text-[#D9534F]">{error}</div>}
 
@@ -223,6 +234,12 @@ export default function VendedorCobranzaPage() {
                   onChange={(e) => setAmount(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-white"
                 />
+                {Number(amount) > 0 && Number(amount) < Number(selectedAr.balance) - 0.001 && (
+                  <div className="mt-2 px-3 py-2 rounded-xl bg-[#E89A3C]/15 border border-[#E89A3C]/40 text-xs text-[#E89A3C]">
+                    Se registrará automáticamente como <strong>ABONO</strong>. Saldo restante:{' '}
+                    <strong>{formatUsd(Number(selectedAr.balance) - Number(amount))}</strong>
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-xs text-[#A99B8D] mb-1">Método de pago *</label>
@@ -261,9 +278,13 @@ export default function VendedorCobranzaPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3 rounded-xl bg-[#C6A15B] hover:bg-[#DDBB75] text-[#211108] font-semibold"
+                className="w-full py-3 rounded-xl bg-[#C6A15B] hover:bg-[#DDBB75] text-[#211108] font-semibold cursor-pointer"
               >
-                {submitting ? 'Registrando...' : 'Confirmar Pago'}
+                {submitting
+                  ? 'Registrando...'
+                  : Number(amount) > 0 && Number(amount) < Number(selectedAr.balance) - 0.001
+                    ? 'Confirmar Abono'
+                    : 'Confirmar Pago'}
               </button>
             </form>
           </div>

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight, FileDown, Search } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge, Pagination } from '@/components/ui';
-import { apiFetch, UPLOADS_BASE } from '@/lib/api';
+import { apiFetch, formatUsd, UPLOADS_BASE } from '@/lib/api';
 
 const MONTH_NAMES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -373,7 +373,14 @@ export default function VendedorHistorialPage() {
                 className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-4 flex items-center justify-between gap-3"
               >
                 <div>
-                  <p className="text-sm font-semibold text-white">{p.customer.businessName}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold text-white">{p.customer.businessName}</p>
+                    {p.paymentType === 'ABONO' && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E89A3C]/20 text-[#E89A3C] border border-[#E89A3C]/40">
+                        ABONO
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-[#A99B8D]">
                     Nota {p.deliveryNote.correlative} • {p.paymentMethod} • Ref: {p.bankReference || 'N/A'}
                   </p>
@@ -382,7 +389,7 @@ export default function VendedorHistorialPage() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-bold text-[#239B68]">+${Number(p.amount).toFixed(2)}</p>
+                  <p className="text-sm font-bold text-[#239B68]">+{formatUsd(p.amount)}</p>
                   {p.evidences?.[0] && (
                     <a
                       href={`${UPLOADS_BASE}${p.evidences[0].filePath}`}
@@ -390,7 +397,7 @@ export default function VendedorHistorialPage() {
                       rel="noreferrer"
                       className="text-xs text-[#DDBB75] underline"
                     >
-                      Ver comprobante
+                      {p.paymentType === 'ABONO' ? 'Ver soporte (Abono)' : 'Ver comprobante'}
                     </a>
                   )}
                 </div>

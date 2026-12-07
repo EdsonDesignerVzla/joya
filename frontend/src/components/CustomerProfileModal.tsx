@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { JoyascoreBadge, Pagination, StatusBadge } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, formatUsd } from '@/lib/api';
 
 interface CustomerProfileModalProps {
   customer: any;
@@ -212,7 +212,7 @@ export function CustomerProfileModal({
               )}
             </div>
             <p className={`text-lg font-bold mt-1 ${totalDebt > 0 ? 'text-[#E89A3C]' : 'text-[#239B68]'}`}>
-              {totalDebt > 0 ? `Debe $${totalDebt.toFixed(2)}` : '$0.00 • Al día'}
+              {totalDebt > 0 ? `Debe ${formatUsd(totalDebt)}` : '$0.00 • Al día'}
             </p>
             <p className="text-[11px] text-[#E8E1D7] mt-0.5 truncate">
               {totalDebt > 0
@@ -336,7 +336,7 @@ export function CustomerProfileModal({
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[#E89A3C] font-bold">Debe: ${Number(ar.balance).toFixed(2)}</span>
+                      <span className="text-[#E89A3C] font-bold">Debe: {formatUsd(ar.balance)}</span>
                       <StatusBadge status={ar.status} />
                     </div>
                   </div>
@@ -391,10 +391,10 @@ export function CustomerProfileModal({
                         )}
                       </div>
                       <div className="flex items-center gap-2.5">
-                        <span className="text-[#DDBB75] font-semibold">Total: ${Number(n.total).toFixed(2)}</span>
+                        <span className="text-[#DDBB75] font-semibold">Total: {formatUsd(n.total)}</span>
                         {owes && (
                           <span className="text-[#E89A3C] font-semibold">
-                            Saldo: ${Number(ar.balance).toFixed(2)}
+                            Saldo: {formatUsd(ar.balance)}
                           </span>
                         )}
                         <StatusBadge status={ar?.status || n.status} />
