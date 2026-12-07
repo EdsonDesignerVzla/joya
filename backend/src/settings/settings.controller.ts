@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Patch, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'node:path';
@@ -6,11 +6,13 @@ import { mkdirSync } from 'node:fs';
 import { SettingsService } from './settings.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
+import { RequireRoles } from '../auth/decorators/roles.decorator.js';
 import { CurrentUser, type AuthUser } from '../auth/decorators/current-user.decorator.js';
 
 @Controller('settings')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard, RolesGuard)
 export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
@@ -49,5 +51,25 @@ export class SettingsController {
   @RequirePermissions('settings.manage')
   exportBackup(@CurrentUser() actor: AuthUser) {
     return this.settingsService.exportBackupSnapshot(actor.id);
+  }
+
+  @Get('db-tables')
+  @RequireRoles('ADMIN_MASTER')
+  listDbTables() {
+    return this.settingsService.listDatabaseTables();
+  }
+
+  @Get('db-tables/:tableName')
+  @RequireRoles('ADMIN_MASTER')
+  inspectDbTable(
+    @Param('tableName') tableName: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.settingsService.inspectDatabaseTable(
+      tableName,
+      page ? parseInt(page, 10) : 1,
+      limit ? parseInt(limit, 10) : 25,
+    );
   }
 }

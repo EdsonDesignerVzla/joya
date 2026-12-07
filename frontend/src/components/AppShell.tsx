@@ -9,6 +9,7 @@ import {
   Building2,
   ClipboardCheck,
   ClipboardList,
+  Database,
   DollarSign,
   FileText,
   Home,
@@ -59,6 +60,7 @@ function getNavItems(roleCode: string): NavItem[] {
         { label: 'Dashboard', href: '/admin', icon: Home },
         { label: 'Usuarios y Roles', href: '/admin/usuarios', icon: Users },
         { label: 'Auditoría', href: '/admin/auditoria', icon: Shield },
+        { label: 'Base de Datos', href: '/admin/base-datos', icon: Database },
         { label: 'Configuración', href: '/admin/configuracion', icon: Building2 },
       ];
     case 'ALMACEN':
