@@ -43,6 +43,8 @@ export class PaymentsService {
             correlative: true,
             issuedAt: true,
             paymentCondition: true,
+            observations: true,
+            _count: { select: { items: true } },
             seller: { select: { id: true, fullName: true } },
           },
         },

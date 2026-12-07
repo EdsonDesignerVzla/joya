@@ -71,7 +71,16 @@ export default function VendedorCobranzaPage() {
     ? settings.paymentMethods
     : ['Transferencia bancaria', 'Pago móvil', 'Efectivo', 'Depósito'];
 
+  const isHistoricalDebt = (r: any) =>
+    r?.deliveryNote?._count?.items === 0 ||
+    r?.deliveryNote?.correlative?.startsWith('HIST-');
+
+  const [originFilter, setOriginFilter] = useState<'ALL' | 'SYSTEM' | 'HISTORICAL'>('ALL');
+
   const filteredReceivables = receivables.filter((ar) => {
+    const hist = isHistoricalDebt(ar);
+    if (originFilter === 'HISTORICAL' && !hist) return false;
+    if (originFilter === 'SYSTEM' && hist) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -84,15 +93,37 @@ export default function VendedorCobranzaPage() {
   return (
     <AppShell allowedRoles={['VENDEDOR', 'SUPERVISOR', 'ADMIN_MASTER']} title="Cobranzas y Cuentas por Cobrar">
       <div className="space-y-4">
-        <div className="relative max-w-md">
-          <Search className="w-4 h-4 text-[#A99B8D] absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar cliente por nombre, razón social o nota..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-sm text-white placeholder-[#A99B8D] focus:outline-none focus:border-[#C6A15B]"
-          />
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-[#A99B8D] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar cliente por nombre, razón social o nota..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-sm text-white placeholder-[#A99B8D] focus:outline-none focus:border-[#C6A15B]"
+            />
+          </div>
+          <div className="flex items-center gap-1.5 bg-[#352115] border border-[#C6A15B]/20 rounded-xl p-1 text-xs">
+            {[
+              { id: 'ALL', label: 'Todas' },
+              { id: 'SYSTEM', label: 'Pedido Sistema' },
+              { id: 'HISTORICAL', label: 'Deuda Heredada' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOriginFilter(opt.id as any)}
+                className={`px-3 py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                  originFilter === opt.id
+                    ? 'bg-[#C6A15B] text-[#211108] font-semibold'
+                    : 'text-[#A99B8D] hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
         {loading ? (
           <p className="text-sm text-[#A99B8D]">Cargando cuentas por cobrar...</p>
@@ -108,9 +139,18 @@ export default function VendedorCobranzaPage() {
                 className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-white">{ar.customer.businessName}</span>
                     <StatusBadge status={ar.status} />
+                    {isHistoricalDebt(ar) ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#E89A3C]/20 text-[#E89A3C] border border-[#E89A3C]/40">
+                        Deuda Heredada
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#C6A15B]/15 text-[#DDBB75] border border-[#C6A15B]/30">
+                        Pedido Sistema
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-[#A99B8D]">
                     Nota {ar.deliveryNote.correlative} • Vence: {new Date(ar.dueDate).toLocaleDateString('es-VE')}
