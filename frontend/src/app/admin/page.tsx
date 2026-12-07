@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Activity, AlertTriangle, Building2, Check, Database, Shield, Users, X } from 'lucide-react';
+import { Activity, AlertTriangle, Building2, Check, Shield, Users, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { ConfirmCountdownModal } from '@/components/ConfirmCountdownModal';
 import { KpiCard } from '@/components/ui';
@@ -110,7 +110,7 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Link href="/admin/usuarios" className="rounded-2xl bg-[#352115] border border-[#C6A15B]/25 p-5 hover:border-[#C6A15B] transition">
             <Users className="w-5 h-5 text-[#DDBB75] mb-2" />
             <h3 className="text-sm font-semibold text-white">Usuarios y Permisos</h3>
@@ -120,11 +120,6 @@ export default function AdminDashboard() {
             <Shield className="w-5 h-5 text-[#DDBB75] mb-2" />
             <h3 className="text-sm font-semibold text-white">Bitácora de Auditoría</h3>
             <p className="text-xs text-[#A99B8D] mt-1">Historial completo de operaciones críticas y cambios de valores.</p>
-          </Link>
-          <Link href="/admin/base-datos" className="rounded-2xl bg-[#352115] border border-[#C6A15B]/25 p-5 hover:border-[#C6A15B] transition">
-            <Database className="w-5 h-5 text-[#DDBB75] mb-2" />
-            <h3 className="text-sm font-semibold text-white">Visor Base de Datos</h3>
-            <p className="text-xs text-[#A99B8D] mt-1">Inspección en tiempo real (solo lectura) de todas las tablas de Supabase.</p>
           </Link>
           <Link href="/admin/configuracion" className="rounded-2xl bg-[#352115] border border-[#C6A15B]/25 p-5 hover:border-[#C6A15B] transition">
             <Building2 className="w-5 h-5 text-[#DDBB75] mb-2" />

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -111,90 +111,6 @@ export class SettingsService {
         accountsReceivable,
         payments,
       },
-    };
-  }
-
-  async listDatabaseTables() {
-    const tables = await this.prisma.$queryRaw<Array<{ table_name: string }>>`
-      SELECT table_name
-      FROM information_schema.tables
-      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
-      ORDER BY table_name ASC
-    `;
-
-    const result: Array<{ name: string; rowCount: number }> = [];
-    for (const t of tables) {
-      if (!/^[a-zA-Z0-9_]+$/.test(t.table_name)) continue;
-      const rows = await this.prisma.$queryRawUnsafe<Array<{ cnt: bigint | number }>>(
-        `SELECT count(*)::int AS cnt FROM "${t.table_name}"`,
-      );
-      result.push({ name: t.table_name, rowCount: Number(rows[0]?.cnt ?? 0) });
-    }
-    return result;
-  }
-
-  async inspectDatabaseTable(tableName: string, page = 1, limit = 25) {
-    if (!/^[a-zA-Z0-9_]+$/.test(tableName)) {
-      throw new BadRequestException('Nombre de tabla inválido');
-    }
-
-    const exists = await this.prisma.$queryRaw<Array<{ table_name: string }>>`
-      SELECT table_name
-      FROM information_schema.tables
-      WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name = ${tableName}
-    `;
-    if (exists.length === 0) {
-      throw new NotFoundException(`La tabla "${tableName}" no existe`);
-    }
-
-    const columnsInfo = await this.prisma.$queryRaw<Array<{ column_name: string; data_type: string }>>`
-      SELECT column_name, data_type
-      FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = ${tableName}
-      ORDER BY ordinal_position ASC
-    `;
-    const columns = columnsInfo.map((c) => c.column_name);
-
-    const safeLimit = Math.min(Math.max(1, limit || 25), 100);
-    const safePage = Math.max(1, page || 1);
-    const offset = (safePage - 1) * safeLimit;
-
-    const countRows = await this.prisma.$queryRawUnsafe<Array<{ cnt: number }>>(
-      `SELECT count(*)::int AS cnt FROM "${tableName}"`,
-    );
-    const totalRows = Number(countRows[0]?.cnt ?? 0);
-
-    let orderClause = '';
-    if (columns.includes('createdAt')) orderClause = 'ORDER BY "createdAt" DESC';
-    else if (columns.includes('updatedAt')) orderClause = 'ORDER BY "updatedAt" DESC';
-    else if (columns.includes('recordedAt')) orderClause = 'ORDER BY "recordedAt" DESC';
-    else if (columns.includes('id')) orderClause = 'ORDER BY "id" DESC';
-
-    const rawRows = await this.prisma.$queryRawUnsafe<Array<Record<string, any>>>(
-      `SELECT * FROM "${tableName}" ${orderClause} LIMIT ${safeLimit} OFFSET ${offset}`,
-    );
-
-    const hiddenCols = new Set(['passwordHash', 'refreshTokenHash']);
-    const rows = rawRows.map((row) => {
-      const clean: Record<string, any> = {};
-      for (const col of columns) {
-        if (hiddenCols.has(col)) {
-          clean[col] = row[col] ? '••••••••' : null;
-        } else {
-          const val = row[col];
-          clean[col] = typeof val === 'bigint' ? Number(val) : val;
-        }
-      }
-      return clean;
-    });
-
-    return {
-      tableName,
-      columns,
-      rows,
-      totalRows,
-      page: safePage,
-      limit: safeLimit,
     };
   }
 }
