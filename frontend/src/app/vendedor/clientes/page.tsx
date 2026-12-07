@@ -6,19 +6,28 @@ import { AppShell } from '@/components/AppShell';
 import { JoyascoreBadge } from '@/components/ui';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { CustomerProfileModal } from '@/components/CustomerProfileModal';
+import { CustomerFilterButton, EMPTY_CUSTOMER_FILTERS, type CustomerFilters } from '@/components/CustomerFilterBar';
 import { apiFetch } from '@/lib/api';
 
 export default function VendedorClientesPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<CustomerFilters>(EMPTY_CUSTOMER_FILTERS);
   const [loading, setLoading] = useState(true);
   const [formTarget, setFormTarget] = useState<any | null | undefined>(undefined);
   const [selected, setSelected] = useState<any>(null);
 
-  const load = async (q = '') => {
+  const load = async (q = search, f = filters) => {
     setLoading(true);
     try {
-      const data = await apiFetch<any[]>(`/customers${q ? `?search=${encodeURIComponent(q)}` : ''}`);
+      const params = new URLSearchParams();
+      if (q.trim()) params.set('search', q.trim());
+      if (f.customerType) params.set('customerType', f.customerType);
+      if (f.state) params.set('state', f.state);
+      if (f.municipality) params.set('municipality', f.municipality);
+      if (f.parish) params.set('parish', f.parish);
+      const qs = params.toString();
+      const data = await apiFetch<any[]>(`/customers${qs ? `?${qs}` : ''}`);
       setCustomers(data);
     } finally {
       setLoading(false);
@@ -26,8 +35,8 @@ export default function VendedorClientesPage() {
   };
 
   useEffect(() => {
-    load();
-  }, []);
+    load(search, filters);
+  }, [filters]);
 
   const openDetail = async (id: string) => {
     const detail = await apiFetch(`/customers/${id}`);
@@ -52,18 +61,21 @@ export default function VendedorClientesPage() {
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                load(e.target.value);
+                load(e.target.value, filters);
               }}
               placeholder="Buscar por razón social o RIF..."
               className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-sm text-white placeholder-[#A99B8D] focus:outline-none focus:border-[#C6A15B]"
             />
           </div>
-          <button
-            onClick={() => setFormTarget(null)}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#C6A15B] hover:bg-[#DDBB75] text-[#211108] font-semibold text-sm cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> Nuevo Cliente
-          </button>
+          <div className="flex items-center gap-2">
+            <CustomerFilterButton filters={filters} onChange={setFilters} />
+            <button
+              onClick={() => setFormTarget(null)}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#C6A15B] hover:bg-[#DDBB75] text-[#211108] font-semibold text-sm cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Nuevo Cliente
+            </button>
+          </div>
         </div>
 
         {loading ? (
@@ -100,7 +112,9 @@ export default function VendedorClientesPage() {
                     <JoyascoreBadge score={c.reputation?.score} classification={c.reputation?.classification} />
                   </div>
 
-                  <p className="text-xs text-[#E8E1D7] line-clamp-1">{c.fiscalAddress}</p>
+                  <p className="text-xs text-[#E8E1D7] line-clamp-1">
+                    {[c.state, c.municipality, c.parish].filter(Boolean).join(' • ') || c.fiscalAddress}
+                  </p>
 
                   {/* Quick indicators: Notes count, GPS, Debt */}
                   <div className="flex flex-wrap items-center gap-2 text-[11px]">

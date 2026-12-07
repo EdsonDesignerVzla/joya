@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { STATE_NAMES, getMunicipalities, getParishes } from '@/lib/venezuelaLocations';
 
 interface CustomerFormModalProps {
   initialData?: any | null;
@@ -29,6 +30,9 @@ export function CustomerFormModal({
     rif: initialData?.rif || '',
     fiscalAddress: initialData?.fiscalAddress || '',
     commercialAddress: initialData?.commercialAddress || '',
+    state: initialData?.state || '',
+    municipality: initialData?.municipality || '',
+    parish: initialData?.parish || '',
     phone: initialData?.phone || '',
     email: initialData?.email || '',
     contactPerson: initialData?.contactPerson || '',
@@ -46,6 +50,9 @@ export function CustomerFormModal({
       rif: initialData.rif || '',
       fiscalAddress: initialData.fiscalAddress || '',
       commercialAddress: initialData.commercialAddress || '',
+      state: initialData.state || '',
+      municipality: initialData.municipality || '',
+      parish: initialData.parish || '',
       phone: initialData.phone || '',
       email: initialData.email || '',
       contactPerson: initialData.contactPerson || '',
@@ -85,6 +92,9 @@ export function CustomerFormModal({
         rif: form.rif,
         fiscalAddress: form.fiscalAddress,
         commercialAddress: form.commercialAddress,
+        state: form.state || null,
+        municipality: form.municipality || null,
+        parish: form.parish || null,
         phone: form.phone,
         email: form.email,
         contactPerson: form.contactPerson,
@@ -195,6 +205,50 @@ export function CustomerFormModal({
               className="w-full px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-white"
             />
           )}
+
+          {/* Zona / Ubicación: Estado, Municipio, Parroquia */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <select
+              value={form.state}
+              onChange={(e) =>
+                setForm({ ...form, state: e.target.value, municipality: '', parish: '' })
+              }
+              className="px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-xs text-white"
+            >
+              <option value="">Estado...</option>
+              {STATE_NAMES.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+            <select
+              value={form.municipality}
+              disabled={!form.state}
+              onChange={(e) => setForm({ ...form, municipality: e.target.value, parish: '' })}
+              className="px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-xs text-white disabled:opacity-45"
+            >
+              <option value="">Municipio...</option>
+              {getMunicipalities(form.state).map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            <select
+              value={form.parish}
+              disabled={!form.municipality}
+              onChange={(e) => setForm({ ...form, parish: e.target.value })}
+              className="px-3 py-2.5 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-xs text-white disabled:opacity-45"
+            >
+              <option value="">Parroquia...</option>
+              {getParishes(form.state, form.municipality).map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div className={`grid grid-cols-1 ${form.customerType === 'LOCAL_COMERCIAL' ? 'sm:grid-cols-2' : ''} gap-3`}>
             <input

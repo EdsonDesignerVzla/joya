@@ -6,12 +6,14 @@ import { AppShell } from '@/components/AppShell';
 import { JoyascoreBadge } from '@/components/ui';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { CustomerProfileModal } from '@/components/CustomerProfileModal';
+import { CustomerFilterButton, EMPTY_CUSTOMER_FILTERS, type CustomerFilters } from '@/components/CustomerFilterBar';
 import { apiFetch } from '@/lib/api';
 
 export default function SupervisorClientesPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [sellers, setSellers] = useState<any[]>([]);
   const [sellerFilter, setSellerFilter] = useState('ALL');
+  const [filters, setFilters] = useState<CustomerFilters>(EMPTY_CUSTOMER_FILTERS);
   const [search, setSearch] = useState('');
   const [formTarget, setFormTarget] = useState<any | null | undefined>(undefined);
   const [selected, setSelected] = useState<any>(null);
@@ -44,12 +46,17 @@ export default function SupervisorClientesPage() {
         : sellerFilter === 'UNASSIGNED'
           ? !c.sellerId
           : c.sellerId === sellerFilter;
+    if (!matchesSeller) return false;
+    if (filters.customerType && c.customerType !== filters.customerType) return false;
+    if (filters.state && c.state !== filters.state) return false;
+    if (filters.municipality && c.municipality !== filters.municipality) return false;
+    if (filters.parish && c.parish !== filters.parish) return false;
     const q = search.trim().toLowerCase();
-    const matchesSearch =
+    return (
       !q ||
       c.businessName.toLowerCase().includes(q) ||
-      c.rif.toLowerCase().includes(q);
-    return matchesSeller && matchesSearch;
+      c.rif.toLowerCase().includes(q)
+    );
   });
 
   return (
@@ -85,6 +92,7 @@ export default function SupervisorClientesPage() {
                 </option>
               ))}
             </select>
+            <CustomerFilterButton filters={filters} onChange={setFilters} />
             <button
               onClick={() => setFormTarget(null)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C6A15B] hover:bg-[#DDBB75] text-[#211108] font-semibold text-xs cursor-pointer"

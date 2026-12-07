@@ -12,7 +12,11 @@ export class CustomersService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async findAll(user: AuthUser, search?: string) {
+  async findAll(
+    user: AuthUser,
+    search?: string,
+    filters?: { customerType?: string; state?: string; municipality?: string; parish?: string },
+  ) {
     const isMercadeo = user.roleCode === 'MERCADERISTA';
     const isVendedor = user.roleCode === 'VENDEDOR';
 
@@ -20,6 +24,10 @@ export class CustomersService {
       isActive: true,
       deletedAt: null,
       ...(isVendedor ? { sellerId: user.id } : {}),
+      ...(filters?.customerType ? { customerType: filters.customerType } : {}),
+      ...(filters?.state ? { state: filters.state } : {}),
+      ...(filters?.municipality ? { municipality: filters.municipality } : {}),
+      ...(filters?.parish ? { parish: filters.parish } : {}),
       ...(search
         ? {
             OR: [
@@ -41,6 +49,9 @@ export class CustomersService {
           rif: true,
           fiscalAddress: true,
           commercialAddress: true,
+          state: true,
+          municipality: true,
+          parish: true,
           phone: true,
           contactPerson: true,
           reputation: { select: { score: true, classification: true } },
@@ -97,6 +108,9 @@ export class CustomersService {
           rif: true,
           fiscalAddress: true,
           commercialAddress: true,
+          state: true,
+          municipality: true,
+          parish: true,
           phone: true,
           contactPerson: true,
           reputation: { select: { score: true, classification: true } },
@@ -167,6 +181,9 @@ export class CustomersService {
           fiscalAddress: dto.fiscalAddress.trim(),
           commercialAddress:
             customerType === 'PERSONA_NATURAL' ? null : dto.commercialAddress?.trim() || null,
+          state: dto.state?.trim() || null,
+          municipality: dto.municipality?.trim() || null,
+          parish: dto.parish?.trim() || null,
           phone: dto.phone.trim(),
           email: dto.email?.trim() || null,
           contactPerson:
@@ -250,6 +267,9 @@ export class CustomersService {
         ...(dto.commercialAddress !== undefined
           ? { commercialAddress: dto.commercialAddress?.trim() || null }
           : {}),
+        ...(dto.state !== undefined ? { state: dto.state?.trim() || null } : {}),
+        ...(dto.municipality !== undefined ? { municipality: dto.municipality?.trim() || null } : {}),
+        ...(dto.parish !== undefined ? { parish: dto.parish?.trim() || null } : {}),
         ...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
         ...(dto.email !== undefined ? { email: dto.email?.trim() || null } : {}),
         ...(dto.contactPerson !== undefined ? { contactPerson: dto.contactPerson?.trim() || null } : {}),

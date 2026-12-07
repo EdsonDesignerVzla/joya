@@ -146,6 +146,9 @@ model Customer {
   rif                String              @unique
   fiscalAddress      String
   commercialAddress  String?
+  state              String?
+  municipality       String?
+  parish             String?
   phone              String
   email              String?
   contactPerson      String?
@@ -169,6 +172,8 @@ model Customer {
 
   @@index([sellerId])
   @@index([rif])
+  @@index([customerType])
+  @@index([state, municipality, parish])
   @@map("customers")
 }
 

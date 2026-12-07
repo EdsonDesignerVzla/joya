@@ -221,6 +221,12 @@ export function CustomerProfileModal({
         {/* Detailed Info */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#352115] p-4 rounded-xl border border-[#C6A15B]/15">
           <div>
+            <span className="text-[#A99B8D]">Zona:</span>{' '}
+            <span className="text-white">
+              {[customer.state, customer.municipality, customer.parish].filter(Boolean).join(' • ') || 'Sin asignar'}
+            </span>
+          </div>
+          <div>
             <span className="text-[#A99B8D]">Dirección Fiscal:</span>{' '}
             <span className="text-white">{customer.fiscalAddress}</span>
           </div>

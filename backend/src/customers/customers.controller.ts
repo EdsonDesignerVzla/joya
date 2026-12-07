@@ -12,8 +12,15 @@ export class CustomersController {
 
   @Get()
   @RequirePermissions('customers.read')
-  findAll(@CurrentUser() user: AuthUser, @Query('search') search?: string) {
-    return this.customersService.findAll(user, search);
+  findAll(
+    @CurrentUser() user: AuthUser,
+    @Query('search') search?: string,
+    @Query('customerType') customerType?: string,
+    @Query('state') state?: string,
+    @Query('municipality') municipality?: string,
+    @Query('parish') parish?: string,
+  ) {
+    return this.customersService.findAll(user, search, { customerType, state, municipality, parish });
   }
 
   @Get(':id')
