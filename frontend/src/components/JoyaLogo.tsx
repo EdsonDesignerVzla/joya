@@ -11,10 +11,12 @@ export function JoyaLogo({
 }) {
   const widthClass = size === 'lg' ? 'w-56' : size === 'sm' ? 'w-28' : 'w-40';
 
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+
   return (
     <div className="inline-flex flex-col items-center select-none">
       <img
-        src="/logo-joya.png"
+        src={`${basePath}/logo-joya.png`}
         alt="Joya Colonial"
         width={480}
         height={107}

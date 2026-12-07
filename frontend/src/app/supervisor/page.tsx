@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { DollarSign, FileText, Package, Users, Wallet } from 'lucide-react';
+import { DollarSign, FileText, Package, PieChart as PieIcon, Users, Wallet } from 'lucide-react';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { AppShell } from '@/components/AppShell';
 import { KpiCard, StatusBadge } from '@/components/ui';
 import { apiFetch, formatUsd } from '@/lib/api';
+
+const PIE_COLORS = ['#DDBB75', '#239B68', '#E89A3C', '#C6A15B', '#60A5FA', '#A78BFA'];
 
 export default function SupervisorDashboard() {
   const [data, setData] = useState<any>(null);
@@ -53,16 +56,19 @@ export default function SupervisorDashboard() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Gráfico de Torta: Ventas por Producto */}
             <div className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-5 space-y-4">
               {(() => {
                 const sorted = [...(data.salesByProduct || [])].sort((a, b) => Number(b.total) - Number(a.total));
                 const grandTotal = sorted.reduce((s, p) => s + Number(p.total || 0), 0);
                 const totalBottles = sorted.reduce((s, p) => s + Number(p.bottles || 0), 0);
+                const activeSlices = sorted.filter((p) => Number(p.total || 0) > 0);
+
                 return (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h2 className="text-sm font-semibold text-[#DDBB75] flex items-center gap-2">
-                        <Package className="w-4 h-4" /> Ventas por Producto
+                        <PieIcon className="w-4 h-4" /> Ventas por Producto
                       </h2>
                       <div className="flex items-center gap-2 text-xs">
                         <span className="px-2.5 py-1 rounded-full bg-[#2B180E] text-[#E8E1D7] border border-[#C6A15B]/20">
@@ -74,32 +80,69 @@ export default function SupervisorDashboard() {
                       </div>
                     </div>
 
-                    <div className="space-y-3">
-                      {sorted.map((p: any, idx: number) => {
-                        const amount = Number(p.total || 0);
-                        const pct = grandTotal > 0 ? (amount / grandTotal) * 100 : 0;
-                        return (
-                          <div key={p.name || idx} className="p-3 rounded-xl bg-[#2B180E] space-y-2">
-                            <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className="font-medium text-white">{p.name}</span>
-                              <div className="flex items-center gap-2.5 shrink-0">
-                                <span className="text-[#A99B8D]">{Number(p.bottles || 0)} bot.</span>
-                                <span className="font-bold text-[#DDBB75]">{formatUsd(amount)}</span>
-                                <span className="text-[11px] font-semibold text-[#239B68] w-11 text-right">
-                                  {pct.toFixed(0)}%
-                                </span>
-                              </div>
-                            </div>
-                            <div className="h-2 rounded-full bg-[#352115] overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-gradient-to-r from-[#C6A15B] to-[#DDBB75] transition-all"
-                                style={{ width: `${Math.max(pct, amount > 0 ? 4 : 0)}%` }}
+                    {activeSlices.length === 0 ? (
+                      <p className="text-xs text-[#A99B8D] py-10 text-center">
+                        Sin ventas registradas aún para graficar.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                        <div className="h-56">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                data={activeSlices}
+                                dataKey="total"
+                                nameKey="name"
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={48}
+                                outerRadius={82}
+                                paddingAngle={3}
+                              >
+                                {activeSlices.map((_: any, idx: number) => (
+                                  <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                                ))}
+                              </Pie>
+                              <Tooltip
+                                contentStyle={{
+                                  backgroundColor: '#2B180E',
+                                  borderColor: '#C6A15B',
+                                  borderRadius: '12px',
+                                  fontSize: '12px',
+                                  color: '#FFFFFF',
+                                }}
+                                formatter={(value: any) => formatUsd(value)}
                               />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                            </PieChart>
+                          </ResponsiveContainer>
+                        </div>
+
+                        <div className="space-y-2">
+                          {sorted.map((p: any, idx: number) => {
+                            const amount = Number(p.total || 0);
+                            const pct = grandTotal > 0 ? (amount / grandTotal) * 100 : 0;
+                            const color =
+                              amount > 0
+                                ? PIE_COLORS[activeSlices.findIndex((a) => a.name === p.name) % PIE_COLORS.length]
+                                : '#5C4636';
+                            return (
+                              <div key={p.name || idx} className="p-2.5 rounded-xl bg-[#2B180E] flex items-center justify-between gap-2 text-xs">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                                  <span className="text-white truncate">{p.name}</span>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <span className="font-bold text-[#DDBB75] block">{formatUsd(amount)}</span>
+                                  <span className="text-[10px] text-[#A99B8D]">
+                                    {Number(p.bottles || 0)} bot. • {pct.toFixed(0)}%
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </>
                 );
               })()}
@@ -126,23 +169,99 @@ export default function SupervisorDashboard() {
           </div>
 
           {invSummary && (
-            <div className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-5">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-sm font-semibold text-[#DDBB75]">Inventario Disponible</h2>
-                <Link href="/supervisor/inventario" className="text-xs text-[#C6A15B] hover:underline">
-                  Ver detalle
-                </Link>
-              </div>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                {invSummary.items.map((inv: any) => (
-                  <div key={inv.id} className="p-3 rounded-xl bg-[#2B180E] flex items-center justify-between">
-                    <span className="text-white font-medium truncate mr-2">{inv.product.name}</span>
-                    <span className="text-[#DDBB75] font-bold shrink-0">
-                      {inv.product.presentation === 'CAJA' ? `${inv.boxes} cajas` : `${inv.looseBottles} bot.`}
-                    </span>
-                  </div>
-                ))}
-              </div>
+            <div className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-5 space-y-4">
+              {(() => {
+                const items = invSummary.items || [];
+                const totalStockBottles = items.reduce((s: number, it: any) => s + Number(it.totalEquivalentBottles || 0), 0);
+                const pieData = items
+                  .filter((it: any) => Number(it.totalEquivalentBottles || 0) > 0)
+                  .map((it: any) => ({
+                    name: it.product.name,
+                    value: Number(it.totalEquivalentBottles || 0),
+                  }));
+
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold text-[#DDBB75] flex items-center gap-2">
+                        <Package className="w-4 h-4" /> Inventario Disponible en Almacén
+                      </h2>
+                      <div className="flex items-center gap-3">
+                        <span className="text-xs px-2.5 py-1 rounded-full bg-[#2B180E] text-[#E8E1D7] border border-[#C6A15B]/20">
+                          Total: {totalStockBottles} bot. equiv.
+                        </span>
+                        <Link href="/supervisor/inventario" className="text-xs text-[#C6A15B] hover:underline">
+                          Ver detalle
+                        </Link>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                      <div className="lg:col-span-5 h-56">
+                        {pieData.length === 0 ? (
+                          <p className="text-xs text-[#A99B8D] py-16 text-center">
+                            Almacén sin stock disponible (0 unidades).
+                          </p>
+                        ) : (
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                data={pieData}
+                                dataKey="value"
+                                nameKey="name"
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={48}
+                                outerRadius={82}
+                                paddingAngle={3}
+                              >
+                                {pieData.map((_: any, idx: number) => (
+                                  <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                                ))}
+                              </Pie>
+                              <Tooltip
+                                contentStyle={{
+                                  backgroundColor: '#2B180E',
+                                  borderColor: '#C6A15B',
+                                  borderRadius: '12px',
+                                  fontSize: '12px',
+                                  color: '#FFFFFF',
+                                }}
+                                formatter={(val: any) => `${val} bot. equiv.`}
+                              />
+                            </PieChart>
+                          </ResponsiveContainer>
+                        )}
+                      </div>
+
+                      <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        {items.map((inv: any, idx: number) => {
+                          const eq = Number(inv.totalEquivalentBottles || 0);
+                          const pct = totalStockBottles > 0 ? (eq / totalStockBottles) * 100 : 0;
+                          const pieIdx = pieData.findIndex((p: any) => p.name === inv.product.name);
+                          const color = pieIdx >= 0 ? PIE_COLORS[pieIdx % PIE_COLORS.length] : '#5C4636';
+                          return (
+                            <div key={inv.id} className="p-3 rounded-xl bg-[#2B180E] flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
+                                <span className="text-white font-medium truncate">{inv.product.name}</span>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="text-[#DDBB75] font-bold block">
+                                  {inv.product.presentation === 'CAJA' ? `${inv.boxes} cajas` : `${inv.looseBottles} bot.`}
+                                </span>
+                                <span className="text-[10px] text-[#A99B8D]">
+                                  {eq} bot. ({pct.toFixed(0)}%)
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           )}
 
