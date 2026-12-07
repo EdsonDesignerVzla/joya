@@ -8,7 +8,7 @@ import { AppShell } from '@/components/AppShell';
 import { KpiCard, StatusBadge } from '@/components/ui';
 import { apiFetch, formatUsd } from '@/lib/api';
 
-const PIE_COLORS = ['#DDBB75', '#239B68', '#E89A3C', '#C6A15B', '#60A5FA', '#A78BFA'];
+const PIE_COLORS = ['#EF4444', '#2563EB', '#16A34A', '#FACC15', '#EC4899'];
 
 export default function SupervisorDashboard() {
   const [data, setData] = useState<any>(null);
