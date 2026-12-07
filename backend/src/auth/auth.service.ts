@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -12,7 +12,13 @@ export class AuthService {
     private readonly auditService: AuditService,
   ) {}
 
-  async login(username: string, password: string, userAgent?: string, ipAddress?: string) {
+  async login(
+    username: string,
+    password: string,
+    userAgent?: string,
+    ipAddress?: string,
+    isMobileFlag?: boolean,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { username: username.trim().toLowerCase() },
       include: {
@@ -33,6 +39,30 @@ export class AuthService {
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       throw new UnauthorizedException('Credenciales inválidas o usuario inactivo');
+    }
+
+    const isMobileDevice =
+      Boolean(isMobileFlag) ||
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(userAgent || '');
+
+    if (isMobileDevice && !user.allowMobileAccess) {
+      throw new ForbiddenException(
+        'El acceso desde celular está deshabilitado para este usuario. Contacte al Administrador.',
+      );
+    }
+
+    // Single active session per user enforcement
+    const activeSession = await this.prisma.userSession.findFirst({
+      where: {
+        userId: user.id,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+    });
+    if (activeSession) {
+      throw new ConflictException(
+        'Este usuario ya tiene una sesión abierta en otro dispositivo. Cierre sesión primero o solicite al Administrador cerrarla.',
+      );
     }
 
     const permSet = new Set<string>(user.role.rolePermissions.map((rp) => rp.permission.code));
@@ -85,6 +115,7 @@ export class AuthService {
         phone: user.phone,
         roleCode: user.role.code,
         roleName: user.role.name,
+        allowMobileAccess: user.allowMobileAccess,
         departmentCode: user.department.code,
         departmentName: user.department.name,
         permissions: Array.from(permSet),

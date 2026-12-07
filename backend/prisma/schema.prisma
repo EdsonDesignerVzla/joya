@@ -78,6 +78,7 @@ model User {
   fullName          String
   phone             String?
   isActive          Boolean             @default(true)
+  allowMobileAccess Boolean             @default(true)
   departmentId      String
   department        Department          @relation(fields: [departmentId], references: [id])
   roleId            String

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Headers, Ip, Post, UseGuards } from '@nestjs/common';
-import { IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MinLength } from 'class-validator';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { CurrentUser, type AuthUser } from './decorators/current-user.decorator.js';
@@ -11,6 +11,10 @@ class LoginDto {
   @IsString()
   @MinLength(4)
   password: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isMobile?: boolean;
 }
 
 class RefreshDto {
@@ -31,7 +35,7 @@ export class AuthController {
     @Headers('user-agent') userAgent?: string,
     @Ip() ip?: string,
   ) {
-    return this.authService.login(dto.username, dto.password, userAgent, ip);
+    return this.authService.login(dto.username, dto.password, userAgent, ip, dto.isMobile);
   }
 
   @Post('refresh')

@@ -71,6 +71,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = async (username: string, password: string) => {
+    const isMobile =
+      typeof window !== 'undefined' &&
+      (window.innerWidth < 768 ||
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
     const res = await apiFetch<{
       accessToken: string;
       refreshToken: string;
@@ -78,7 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user: UserProfile;
     }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, isMobile }),
     });
     setTokens(res.accessToken, res.refreshToken, res.sessionId);
     setUser(res.user);

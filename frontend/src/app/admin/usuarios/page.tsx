@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Edit3, KeyRound, Plus, ShieldCheck, Trash2, UserX, X } from 'lucide-react';
+import { Edit3, KeyRound, LogOut, Plus, ShieldCheck, Smartphone, Trash2, UserX, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { apiFetch } from '@/lib/api';
 
@@ -17,6 +17,7 @@ export default function AdminUsuariosPage() {
     phone: '',
     departmentId: '',
     roleId: '',
+    allowMobileAccess: true,
   });
   const [permUser, setPermUser] = useState<any>(null);
   const [deletingUser, setDeletingUser] = useState<any>(null);
@@ -29,6 +30,7 @@ export default function AdminUsuariosPage() {
     password: '',
     departmentId: '',
     roleId: '',
+    allowMobileAccess: true,
   });
   const [error, setError] = useState('');
 
@@ -68,6 +70,7 @@ export default function AdminUsuariosPage() {
       phone: u.phone || '',
       departmentId: u.departmentId || '',
       roleId: u.roleId || '',
+      allowMobileAccess: u.allowMobileAccess !== false,
     });
   };
 
@@ -103,6 +106,27 @@ export default function AdminUsuariosPage() {
       body: JSON.stringify({ isActive: !u.isActive }),
     });
     load();
+  };
+
+  const toggleMobileAccess = async (u: any) => {
+    await apiFetch(`/users/${u.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ allowMobileAccess: !u.allowMobileAccess }),
+    });
+    load();
+  };
+
+  const revokeUserSessions = async (u: any) => {
+    const sessions = await apiFetch<any[]>('/users/sessions');
+    const userSessions = sessions.filter((s) => s.userId === u.id && !s.revokedAt);
+    if (userSessions.length === 0) {
+      alert(`El usuario ${u.username} no tiene sesiones activas en este momento.`);
+      return;
+    }
+    for (const s of userSessions) {
+      await apiFetch(`/users/sessions/${s.id}/revoke`, { method: 'PATCH' });
+    }
+    alert(`Se cerraron ${userSessions.length} sesión(es) activa(s) de ${u.username}.`);
   };
 
   const resetPassword = async (u: any) => {
@@ -162,6 +186,7 @@ export default function AdminUsuariosPage() {
                 <th className="py-2.5">Departamento</th>
                 <th className="py-2.5">Rol</th>
                 <th className="py-2.5">Estado</th>
+                <th className="py-2.5 text-center">Celular</th>
                 <th className="py-2.5 text-right">Acciones</th>
               </tr>
             </thead>
@@ -177,7 +202,24 @@ export default function AdminUsuariosPage() {
                       {u.isActive ? 'Activo' : 'Inactivo'}
                     </span>
                   </td>
+                  <td className="py-3 text-center">
+                    <button
+                      onClick={() => toggleMobileAccess(u)}
+                      title={u.allowMobileAccess !== false ? 'Quitar acceso desde celular' : 'Permitir acceso desde celular'}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                        u.allowMobileAccess !== false
+                          ? 'bg-[#239B68]/15 text-[#239B68] border-[#239B68]/35'
+                          : 'bg-[#D9534F]/15 text-[#D9534F] border-[#D9534F]/35'
+                      }`}
+                    >
+                      <Smartphone className="w-3 h-3" />
+                      {u.allowMobileAccess !== false ? 'Permitido' : 'Bloqueado'}
+                    </button>
+                  </td>
                   <td className="py-3 text-right space-x-2">
+                    <button onClick={() => revokeUserSessions(u)} title="Cerrar sesión activa en otro dispositivo" className="text-[#E8E1D7] hover:text-[#DDBB75] inline-flex items-center gap-1 cursor-pointer">
+                      <LogOut className="w-3.5 h-3.5" /> Sesión
+                    </button>
                     <button onClick={() => openEdit(u)} className="text-[#C6A15B] hover:underline inline-flex items-center gap-1">
                       <Edit3 className="w-3.5 h-3.5" /> Editar
                     </button>
@@ -271,6 +313,15 @@ export default function AdminUsuariosPage() {
                   {meta.roles.map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
               </div>
+              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[#352115] border border-[#C6A15B]/20 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editForm.allowMobileAccess}
+                  onChange={(e) => setEditForm({ ...editForm, allowMobileAccess: e.target.checked })}
+                  className="w-4 h-4 accent-[#C6A15B]"
+                />
+                <span className="text-xs text-[#E8E1D7]">Permitir acceso desde celular</span>
+              </label>
               <button type="submit" className="w-full py-3 rounded-xl bg-[#C6A15B] text-[#211108] font-semibold">Guardar Cambios</button>
             </form>
           </div>

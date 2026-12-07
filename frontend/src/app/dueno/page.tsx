@@ -377,15 +377,25 @@ export default function DuenoDashboard() {
             <div className="rounded-2xl bg-[#352115] border border-[#C6A15B]/20 p-5 flex flex-col justify-between">
               <div>
                 <h2 className="text-sm font-semibold text-[#DDBB75] mb-3 flex items-center gap-2">
-                  <Package className="w-4 h-4" /> Inventario Actual
+                  <Package className="w-4 h-4" /> Indicadores de Almacén (Inventario)
                 </h2>
-                <div className="space-y-2.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {data.inventorySummary.map((inv: any) => (
-                    <div key={inv.id} className="flex justify-between p-2.5 rounded-xl bg-[#2B180E]">
-                      <span className="text-white">{inv.product.name}</span>
-                      <span className="text-[#DDBB75] font-semibold">
-                        {inv.product.presentation === 'CAJA' ? `${inv.boxes} cajas` : `${inv.looseBottles} bot.`}
+                    <div
+                      key={inv.id}
+                      className="p-4 rounded-2xl bg-[#2B180E] border border-[#C6A15B]/20 flex flex-col justify-between gap-2"
+                    >
+                      <span className="text-xs font-medium text-[#E8E1D7] leading-snug">
+                        {inv.product.name}
                       </span>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-2xl sm:text-3xl font-bold text-[#DDBB75]">
+                          {inv.product.presentation === 'CAJA' ? inv.boxes : inv.looseBottles}
+                        </span>
+                        <span className="text-xs text-[#A99B8D] font-medium">
+                          {inv.product.presentation === 'CAJA' ? 'cajas disp.' : 'botellas disp.'}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>

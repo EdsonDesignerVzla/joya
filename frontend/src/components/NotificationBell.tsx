@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Bell, CheckCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bell, BellRing, CheckCheck } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 
 interface NotificationItem {
@@ -14,23 +15,97 @@ interface NotificationItem {
 }
 
 export function NotificationBell() {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
+  const [permStatus, setPermStatus] = useState<string>('default');
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const initializedRef = useRef(false);
+  const swRegRef = useRef<ServiceWorkerRegistration | null>(null);
+
+  const isMobilePushRole = user?.roleCode === 'VENDEDOR' || user?.roleCode === 'MERCADERISTA';
+
+  const triggerDeviceNotification = async (n: NotificationItem) => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+
+    try {
+      const reg = swRegRef.current || (await navigator.serviceWorker?.getRegistration?.());
+      if (reg && reg.showNotification) {
+        await reg.showNotification(`Joya Colonial — ${n.title}`, {
+          body: n.message,
+          icon: '/icon.svg',
+          badge: '/icon.svg',
+          tag: n.id,
+          data: { url: '/' },
+        });
+      } else {
+        new Notification(`Joya Colonial — ${n.title}`, {
+          body: n.message,
+          icon: '/icon.svg',
+          tag: n.id,
+        });
+      }
+    } catch {
+      // ignore notification errors on unsupported browsers
+    }
+  };
+
+  const requestMobilePermission = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    try {
+      const res = await Notification.requestPermission();
+      setPermStatus(res);
+    } catch {
+      // ignore
+    }
+  };
 
   const load = async () => {
     try {
       const data = await apiFetch<NotificationItem[]>('/notifications');
       setItems(data);
+
+      if (!initializedRef.current) {
+        for (const item of data) seenIdsRef.current.add(item.id);
+        initializedRef.current = true;
+      } else {
+        for (const item of data) {
+          if (!seenIdsRef.current.has(item.id)) {
+            seenIdsRef.current.add(item.id);
+            if (!item.isRead && isMobilePushRole) {
+              triggerDeviceNotification(item);
+            }
+          }
+        }
+      }
     } catch {
       // ignore
     }
   };
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      if ('Notification' in window) {
+        setPermStatus(Notification.permission);
+        if (isMobilePushRole && Notification.permission === 'default') {
+          Notification.requestPermission().then(setPermStatus).catch(() => {});
+        }
+      }
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker
+          .register('/sw.js')
+          .then((reg) => {
+            swRegRef.current = reg;
+          })
+          .catch(() => {});
+      }
+    }
+
     load();
-    const timer = setInterval(load, 30000);
+    const timer = setInterval(load, 15000);
     return () => clearInterval(timer);
-  }, []);
+  }, [user?.roleCode]);
 
   const unreadCount = items.filter((i) => !i.isRead).length;
 
@@ -48,7 +123,7 @@ export function NotificationBell() {
     <div className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="relative p-2 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-[#E8E1D7] hover:text-[#DDBB75] hover:border-[#C6A15B]/50 transition"
+        className="relative p-2 rounded-xl bg-[#352115] border border-[#C6A15B]/20 text-[#E8E1D7] hover:text-[#DDBB75] hover:border-[#C6A15B]/50 transition cursor-pointer"
         aria-label="Notificaciones"
       >
         <Bell className="w-5 h-5" />
@@ -63,14 +138,24 @@ export function NotificationBell() {
         <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto rounded-2xl bg-[#2B180E] border border-[#C6A15B]/25 shadow-2xl z-50">
           <div className="flex items-center justify-between px-4 py-3 border-b border-[#C6A15B]/15">
             <span className="text-sm font-semibold text-[#DDBB75]">Notificaciones</span>
-            {unreadCount > 0 && (
-              <button
-                onClick={markAll}
-                className="text-xs text-[#A99B8D] hover:text-[#DDBB75] flex items-center gap-1"
-              >
-                <CheckCheck className="w-3.5 h-3.5" /> Marcar leídas
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {isMobilePushRole && permStatus === 'default' && (
+                <button
+                  onClick={requestMobilePermission}
+                  className="text-[11px] text-[#DDBB75] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <BellRing className="w-3 h-3" /> Activar celular
+                </button>
+              )}
+              {unreadCount > 0 && (
+                <button
+                  onClick={markAll}
+                  className="text-xs text-[#A99B8D] hover:text-[#DDBB75] flex items-center gap-1 cursor-pointer"
+                >
+                  <CheckCheck className="w-3.5 h-3.5" /> Marcar leídas
+                </button>
+              )}
+            </div>
           </div>
           {items.length === 0 ? (
             <div className="p-6 text-center text-xs text-[#A99B8D]">Sin notificaciones</div>

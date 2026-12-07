@@ -19,6 +19,7 @@ export class UsersService {
         fullName: true,
         phone: true,
         isActive: true,
+        allowMobileAccess: true,
         departmentId: true,
         department: true,
         roleId: true,
@@ -60,6 +61,7 @@ export class UsersService {
       phone?: string;
       departmentId: string;
       roleId: string;
+      allowMobileAccess?: boolean;
     },
     actorId: string,
   ) {
@@ -79,6 +81,7 @@ export class UsersService {
         departmentId: dto.departmentId,
         roleId: dto.roleId,
         isActive: true,
+        allowMobileAccess: dto.allowMobileAccess ?? true,
       },
       include: { department: true, role: true },
     });
@@ -105,6 +108,7 @@ export class UsersService {
       departmentId?: string;
       roleId?: string;
       isActive?: boolean;
+      allowMobileAccess?: boolean;
     },
     actorId: string,
   ) {
@@ -128,6 +132,7 @@ export class UsersService {
         ...(nextUsername !== undefined ? { username: nextUsername } : {}),
         ...(dto.fullName !== undefined ? { fullName: dto.fullName.trim() } : {}),
         ...(dto.email !== undefined ? { email: dto.email?.trim() || null } : {}),
+        ...(dto.allowMobileAccess !== undefined ? { allowMobileAccess: Boolean(dto.allowMobileAccess) } : {}),
         ...(dto.phone !== undefined ? { phone: dto.phone?.trim() || null } : {}),
         ...(dto.departmentId !== undefined ? { departmentId: dto.departmentId } : {}),
         ...(dto.roleId !== undefined ? { roleId: dto.roleId } : {}),
