@@ -196,7 +196,7 @@ export class AnalyticsService {
     const startOfYear = new Date(now.getFullYear(), 0, 1);
     const periodStart = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
 
-    const [notes, payments, receivables, customers, customerList, merchandisers, inventory] = await Promise.all([
+    const [notes, payments, receivables, customers, customerList, merchandisers, inventory, products] = await Promise.all([
       this.prisma.deliveryNote.findMany({
         where: { status: 'CONFIRMADA' },
         include: {
@@ -249,6 +249,7 @@ export class AnalyticsService {
         select: { id: true, fullName: true },
       }),
       this.prisma.inventory.findMany({ include: { product: true } }),
+      this.prisma.product.findMany({ where: { isActive: true } }),
     ]);
 
     const sumSince = (d: Date) =>
@@ -367,6 +368,19 @@ export class AnalyticsService {
       if (entry) entry.totalBilled += Number(n.total);
     }
 
+    const ownerProdMap = new Map<string, { name: string; total: number; bottles: number }>();
+    for (const p of products) {
+      ownerProdMap.set(p.id, { name: p.name, total: 0, bottles: 0 });
+    }
+    for (const n of notes) {
+      for (const it of n.items) {
+        const curr = ownerProdMap.get(it.productId) || { name: it.product.name, total: 0, bottles: 0 };
+        curr.total += Number(it.subtotal);
+        curr.bottles += it.equivalentBottles;
+        ownerProdMap.set(it.productId, curr);
+      }
+    }
+
     const merchandiserCards = merchandisers.map((m) => {
       const activatedCustomers = customerList.filter(
         (c) =>
@@ -447,6 +461,7 @@ export class AnalyticsService {
       totalBoxesSold,
       monthlyTrend: Array.from(monthBuckets.values()),
       inventorySummary: inventory,
+      salesByProduct: Array.from(ownerProdMap.values()),
     };
   }
 

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { AppShell } from '@/components/AppShell';
+import { InventoryPiePanel, SalesByProductPiePanel } from '@/components/ProductPiePanels';
 import { KpiCard, StatusBadge } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
 
@@ -407,6 +408,12 @@ export default function DuenoDashboard() {
                 <Sparkles className="w-4 h-4" /> Abrir JOYA INTELLIGENCE
               </Link>
             </div>
+          </div>
+
+          {/* Gráficos de Torta Activos: Ventas por Producto e Inventario */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <SalesByProductPiePanel salesByProduct={data.salesByProduct || []} />
+            <InventoryPiePanel inventoryItems={data.inventorySummary || []} />
           </div>
         </div>
       )}
