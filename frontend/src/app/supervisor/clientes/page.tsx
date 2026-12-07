@@ -8,9 +8,12 @@ import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { CustomerProfileModal } from '@/components/CustomerProfileModal';
 import { ConfirmCountdownModal } from '@/components/ConfirmCountdownModal';
 import { CustomerFilterButton, EMPTY_CUSTOMER_FILTERS, type CustomerFilters } from '@/components/CustomerFilterBar';
+import { useAuth } from '@/context/AuthContext';
 import { apiFetch, formatUsd } from '@/lib/api';
 
 export default function SupervisorClientesPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.roleCode === 'ADMIN_MASTER';
   const [customers, setCustomers] = useState<any[]>([]);
   const [sellers, setSellers] = useState<any[]>([]);
   const [sellerFilter, setSellerFilter] = useState('ALL');
@@ -130,34 +133,49 @@ export default function SupervisorClientesPage() {
               <span>Solicitudes de Eliminación de Clientes ({pendingDeletes.length})</span>
             </div>
             <div className="space-y-2">
-              {pendingDeletes.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-2 bg-[#2B180E] border border-[#C6A15B]/20 rounded-xl px-3.5 py-2.5 text-xs"
-                >
-                  <div>
-                    <span className="font-semibold text-white">{c.businessName}</span>
-                    <span className="text-[#A99B8D] ml-2">({c.rif})</span>
-                    {c.deleteReason && (
-                      <p className="text-[11px] text-[#A99B8D] mt-0.5">Motivo: {c.deleteReason}</p>
-                    )}
+              {pendingDeletes.map((c) => {
+                const cDebt = (c.accountsReceivable || []).reduce((s: number, a: any) => s + Number(a.balance), 0);
+                const needsAdmin = cDebt > 0 && !isAdmin;
+                return (
+                  <div
+                    key={c.id}
+                    className="flex flex-wrap items-center justify-between gap-2 bg-[#2B180E] border border-[#C6A15B]/20 rounded-xl px-3.5 py-2.5 text-xs"
+                  >
+                    <div>
+                      <span className="font-semibold text-white">{c.businessName}</span>
+                      <span className="text-[#A99B8D] ml-2">({c.rif})</span>
+                      {cDebt > 0 && (
+                        <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D9534F]/20 text-[#D9534F]">
+                          Deuda: {formatUsd(cDebt)}
+                        </span>
+                      )}
+                      {c.deleteReason && (
+                        <p className="text-[11px] text-[#A99B8D] mt-0.5">Motivo: {c.deleteReason}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {needsAdmin ? (
+                        <span className="text-[11px] text-[#E89A3C] font-semibold">
+                          Requiere aprobación del Admin
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => handleDelete(c)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#D9534F] text-white font-semibold hover:bg-red-600 cursor-pointer"
+                        >
+                          <Check className="w-3.5 h-3.5" /> Aprobar Eliminación
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleRejectDelete(c)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#352115] border border-[#C6A15B]/25 text-[#E8E1D7] hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" /> Rechazar
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleDelete(c)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#D9534F] text-white font-semibold hover:bg-red-600 cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" /> Aprobar Eliminación
-                    </button>
-                    <button
-                      onClick={() => handleRejectDelete(c)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#352115] border border-[#C6A15B]/25 text-[#E8E1D7] hover:text-white cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" /> Rechazar
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

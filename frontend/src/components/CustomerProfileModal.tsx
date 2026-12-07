@@ -34,6 +34,7 @@ export function CustomerProfileModal({
 }: CustomerProfileModalProps) {
   const { user } = useAuth();
   const isVendedor = user?.roleCode === 'VENDEDOR';
+  const isAdmin = user?.roleCode === 'ADMIN_MASTER';
   const [showHistory, setShowHistory] = useState(true);
   const [notesPage, setNotesPage] = useState(1);
   const NOTES_PAGE_SIZE = 5;
@@ -152,7 +153,12 @@ export function CustomerProfileModal({
                 onClick={() => setConfirmDelete(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D9534F]/15 border border-[#D9534F]/30 text-xs text-[#D9534F] hover:bg-[#D9534F]/25 cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" /> {isVendedor ? 'Solicitar Eliminación' : 'Eliminar'}
+                <Trash2 className="w-3.5 h-3.5" />{' '}
+                {totalDebt > 0 && !isAdmin
+                  ? 'Solicitar Eliminación (Admin)'
+                  : isVendedor
+                    ? 'Solicitar Eliminación'
+                    : 'Eliminar'}
               </button>
             )}
             <button onClick={onClose} className="text-[#A99B8D] hover:text-white p-1 cursor-pointer">
@@ -398,13 +404,21 @@ export function CustomerProfileModal({
 
       <ConfirmCountdownModal
         open={confirmDelete}
-        title={isVendedor ? 'Solicitar Eliminación de Cliente' : 'Eliminar Cliente'}
-        description={
-          isVendedor
-            ? `¿Enviar solicitud al Supervisor para eliminar a "${customer.businessName}" (${customer.rif})?`
-            : `¿Seguro que deseas eliminar al cliente "${customer.businessName}" (${customer.rif})?`
+        title={
+          totalDebt > 0 && !isAdmin
+            ? 'Solicitar Eliminación al Admin'
+            : isVendedor
+              ? 'Solicitar Eliminación de Cliente'
+              : 'Eliminar Cliente'
         }
-        confirmLabel={isVendedor ? 'Enviar Solicitud' : 'Eliminar Cliente'}
+        description={
+          totalDebt > 0 && !isAdmin
+            ? `Este cliente tiene deuda pendiente de ${formatUsd(totalDebt)}. Se enviará solicitud al Administrador Master para aprobar su eliminación. Sus notas de entrega y pedidos permanecerán en el historial.`
+            : isVendedor
+              ? `¿Enviar solicitud al Supervisor para eliminar a "${customer.businessName}" (${customer.rif})? Sus notas y pedidos permanecerán en el historial.`
+              : `¿Seguro que deseas eliminar al cliente "${customer.businessName}" (${customer.rif})? Sus notas de entrega y pedidos se conservarán en el historial.`
+        }
+        confirmLabel={totalDebt > 0 && !isAdmin ? 'Enviar al Admin' : isVendedor ? 'Enviar Solicitud' : 'Eliminar Cliente'}
         variant="danger"
         loading={deleting}
         onConfirm={handleDelete}

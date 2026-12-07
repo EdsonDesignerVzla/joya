@@ -335,11 +335,59 @@ export class CustomersService {
     const prev = await this.prisma.customer.findUnique({ where: { id } });
     if (!prev) throw new NotFoundException('Cliente no encontrado');
 
-    if (actor.roleCode === 'VENDEDOR') {
-      if (prev.sellerId && prev.sellerId !== actor.id) {
-        throw new ForbiddenException('Solo puede solicitar eliminación de clientes asignados a su cartera');
-      }
+    if (actor.roleCode === 'VENDEDOR' && prev.sellerId && prev.sellerId !== actor.id) {
+      throw new ForbiddenException('Solo puede solicitar eliminación de clientes asignados a su cartera');
+    }
 
+    // Check if customer has pending debt
+    const pendingAr = await this.prisma.accountsReceivable.findMany({
+      where: {
+        customerId: id,
+        status: { in: ['PENDIENTE', 'ABONO_PARCIAL', 'VENCIDA'] },
+        balance: { gt: 0 },
+      },
+    });
+    const totalDebt = pendingAr.reduce((sum, a) => sum + Number(a.balance), 0);
+
+    // If customer has debt, ONLY ADMIN_MASTER can approve deletion
+    if (totalDebt > 0 && actor.roleCode !== 'ADMIN_MASTER') {
+      const autoReason =
+        reason?.trim() || `Cliente con deuda pendiente ($${totalDebt.toFixed(2)}) — requiere aprobación del Admin`;
+      await this.prisma.customer.update({
+        where: { id },
+        data: {
+          deleteRequestedAt: new Date(),
+          deleteRequestedById: actor.id,
+          deleteReason: autoReason,
+        },
+      });
+
+      await this.audit.log({
+        userId: actor.id,
+        action: 'REQUEST_DELETE_DEBTOR_CUSTOMER',
+        entity: 'customers',
+        entityId: id,
+        reason: autoReason,
+      });
+
+      await this.notifications.create({
+        targetRoleCode: 'ADMIN_MASTER',
+        type: 'CUSTOMER_DELETE_ADMIN_APPROVAL',
+        title: `Aprobación Admin requerida: ${prev.businessName}`,
+        message: `${actor.fullName} solicitó eliminar al cliente con deuda ${prev.businessName} (${prev.rif}, debe $${totalDebt.toFixed(2)}).`,
+        entityType: 'customers',
+        entityId: id,
+      });
+
+      return {
+        ok: true,
+        requested: true,
+        requiresAdmin: true,
+        message: `Este cliente tiene una deuda pendiente de $${totalDebt.toFixed(2)}. La solicitud fue enviada al Administrador Master para su aprobación.`,
+      };
+    }
+
+    if (actor.roleCode === 'VENDEDOR') {
       await this.prisma.customer.update({
         where: { id },
         data: {
@@ -388,8 +436,8 @@ export class CustomersService {
       entity: 'customers',
       entityId: id,
       reason: prev.deleteRequestedAt
-        ? `Eliminación aprobada por ${actor.fullName}`
-        : 'Baja lógica de cliente',
+        ? `Eliminación aprobada por ${actor.fullName} (historial conservado)`
+        : 'Baja lógica de cliente (historial conservado)',
     });
 
     return { ok: true, requested: false };
