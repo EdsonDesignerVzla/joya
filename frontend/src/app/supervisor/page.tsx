@@ -8,7 +8,7 @@ import { AppShell } from '@/components/AppShell';
 import { KpiCard, StatusBadge } from '@/components/ui';
 import { apiFetch, formatUsd } from '@/lib/api';
 
-const PIE_COLORS = ['#EF4444', '#2563EB', '#16A34A', '#FACC15', '#EC4899'];
+const PIE_COLORS = ['#FF2E4C', '#2563EB', '#10B981', '#FACC15', '#EC4899', '#F97316'];
 
 export default function SupervisorDashboard() {
   const [data, setData] = useState<any>(null);
@@ -62,7 +62,9 @@ export default function SupervisorDashboard() {
                 const sorted = [...(data.salesByProduct || [])].sort((a, b) => Number(b.total) - Number(a.total));
                 const grandTotal = sorted.reduce((s, p) => s + Number(p.total || 0), 0);
                 const totalBottles = sorted.reduce((s, p) => s + Number(p.bottles || 0), 0);
-                const activeSlices = sorted.filter((p) => Number(p.total || 0) > 0);
+                const activeSlices = sorted
+                  .map((p, idx) => ({ ...p, color: PIE_COLORS[idx % PIE_COLORS.length] }))
+                  .filter((p) => Number(p.total || 0) > 0);
 
                 return (
                   <>
@@ -99,8 +101,8 @@ export default function SupervisorDashboard() {
                                 outerRadius={82}
                                 paddingAngle={3}
                               >
-                                {activeSlices.map((_: any, idx: number) => (
-                                  <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                                {activeSlices.map((entry: any, idx: number) => (
+                                  <Cell key={idx} fill={entry.color} stroke="#211108" strokeWidth={2} />
                                 ))}
                               </Pie>
                               <Tooltip
@@ -121,10 +123,7 @@ export default function SupervisorDashboard() {
                           {sorted.map((p: any, idx: number) => {
                             const amount = Number(p.total || 0);
                             const pct = grandTotal > 0 ? (amount / grandTotal) * 100 : 0;
-                            const color =
-                              amount > 0
-                                ? PIE_COLORS[activeSlices.findIndex((a) => a.name === p.name) % PIE_COLORS.length]
-                                : '#5C4636';
+                            const color = PIE_COLORS[idx % PIE_COLORS.length];
                             return (
                               <div key={p.name || idx} className="p-2.5 rounded-xl bg-[#2B180E] flex items-center justify-between gap-2 text-xs">
                                 <div className="flex items-center gap-2 min-w-0">
@@ -174,11 +173,12 @@ export default function SupervisorDashboard() {
                 const items = invSummary.items || [];
                 const totalStockBottles = items.reduce((s: number, it: any) => s + Number(it.totalEquivalentBottles || 0), 0);
                 const pieData = items
-                  .filter((it: any) => Number(it.totalEquivalentBottles || 0) > 0)
-                  .map((it: any) => ({
+                  .map((it: any, idx: number) => ({
                     name: it.product.name,
                     value: Number(it.totalEquivalentBottles || 0),
-                  }));
+                    color: PIE_COLORS[idx % PIE_COLORS.length],
+                  }))
+                  .filter((it: any) => it.value > 0);
 
                 return (
                   <>
@@ -215,8 +215,8 @@ export default function SupervisorDashboard() {
                                 outerRadius={82}
                                 paddingAngle={3}
                               >
-                                {pieData.map((_: any, idx: number) => (
-                                  <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                                {pieData.map((entry: any, idx: number) => (
+                                  <Cell key={idx} fill={entry.color} stroke="#211108" strokeWidth={2} />
                                 ))}
                               </Pie>
                               <Tooltip
@@ -238,8 +238,7 @@ export default function SupervisorDashboard() {
                         {items.map((inv: any, idx: number) => {
                           const eq = Number(inv.totalEquivalentBottles || 0);
                           const pct = totalStockBottles > 0 ? (eq / totalStockBottles) * 100 : 0;
-                          const pieIdx = pieData.findIndex((p: any) => p.name === inv.product.name);
-                          const color = pieIdx >= 0 ? PIE_COLORS[pieIdx % PIE_COLORS.length] : '#5C4636';
+                          const color = PIE_COLORS[idx % PIE_COLORS.length];
                           return (
                             <div key={inv.id} className="p-3 rounded-xl bg-[#2B180E] flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
